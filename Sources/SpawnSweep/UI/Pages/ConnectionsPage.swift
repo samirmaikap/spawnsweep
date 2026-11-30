@@ -180,7 +180,8 @@ struct ConnectionsPage: View {
 
     private func observed(_ agent: Agent, _ status: Integrations.Status) {
         let name = agent.rawValue
-        var notes = ["Sessions and servers started from \(name) appear on Sessions."]
+        var notes = [agent.tool.tracksSessions ? "Sessions and servers started from \(name) appear on Sessions."
+                                               : "Servers \(name) starts are still found, but they aren't labelled \(name)."]
         if let folder = agent.tool.worktreeHome {
             notes.append("Worktrees in ~/\(folder) appear in Storage."
                          + (agent == .cursor ? " Cursor's agent is tracked while cursor-agent runs." : ""))
@@ -241,7 +242,9 @@ private struct ObservedSetup: View {
     var body: some View {
         let name = agent.rawValue
         VStack(alignment: .leading, spacing: 12) {
-            Explainer(text: "SpawnSweep finds \(name) by scanning running processes. For each session it sees the folder it works in and what it started: dev servers, watchers, headless browsers, simulators and Docker stacks.")
+            if agent.tool.tracksSessions {
+                Explainer(text: "SpawnSweep finds \(name) by scanning running processes. For each session it sees the folder it works in and what it started: dev servers, watchers, headless browsers, simulators and Docker stacks.")
+            }
             Explainer(text: agent.tool.mcpCommand != nil
                 ? "SpawnSweep doesn't change \(name) settings itself. To add SpawnSweep's MCP server to \(name), run this in a terminal:"
                 : "SpawnSweep doesn't change \(name) settings. If \(name) takes MCP servers, add one in its MCP settings: the command is the quoted path below, without the quotes, and the argument is --mcp.")

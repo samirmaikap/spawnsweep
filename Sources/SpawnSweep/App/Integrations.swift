@@ -36,7 +36,8 @@ enum Integrations {
         case .claudeApp:
             return isInstalled(agent) ? .connected("Merged worktrees can be recycled here") : .notFound
         default:
-            return isInstalled(agent) ? .available("Sessions and servers are tracked") : .notFound
+            guard isInstalled(agent) else { return .notFound }
+            return .available(agent.tool.tracksSessions ? "Sessions and servers are tracked" : "Installed. Its sessions aren't tracked")
         }
     }
 

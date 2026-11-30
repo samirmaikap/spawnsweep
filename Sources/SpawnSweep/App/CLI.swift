@@ -219,6 +219,17 @@ extension CLI {
         assert(Scanner.matchesBundle("/Applications/Claude.app/Contents/MacOS/Claude", "Claude.app"))
         assert(!Scanner.matchesBundle("/Applications/Claude.app.bak/Contents/MacOS/Claude", "Claude.app"))
         assert(Scanner.agent(of: proc("/usr/local/bin/opencode", "opencode"), table: table) == .opencode)
+        // "copilot" is also the AWS Copilot CLI's command, so the name alone claims nothing: no session, nothing to sweep.
+        assert(Scanner.agent(of: proc("/opt/homebrew/bin/copilot", "copilot svc deploy"), table: table) == nil,
+               "a process named copilot was claimed")
+        assert(Scanner.agent(of: proc("/usr/local/bin/node", "node /usr/local/bin/copilot"), table: table) == nil)
+        // Copilot CLI still counts as installed, by its command or its folder.
+        let copilot = Agent.copilotCLI.tool
+        // ... but Connections must not claim to track it, unlike a tool with a process name or an app.
+        assert(!copilot.tracksSessions && Agent.codex.tool.tracksSessions && Agent.antigravity.tool.tracksSessions)
+        assert(Integrations.installed(copilot, home: "/Users/t", exists: { $0 == "/Users/t/.copilot" }, which: { _ in nil }))
+        assert(Integrations.installed(copilot, home: "/Users/t", exists: { _ in false },
+                                      which: { $0 == "copilot" ? "/opt/homebrew/bin/copilot" : nil }))
         assert(Scanner.worktreeFolder(Shell.home + "/conductor/workspaces/app/feat/src")?.1 == .conductor)
         assert(Scanner.worktreeFolder("/w/app/.claude/worktrees/feat/src")?.0 == "/w/app/.claude/worktrees/feat")
         assert(Scanner.agent(of: fake[71]!, table: fake) == .claudeApp, "Claude app in ~/Applications not recognised")
