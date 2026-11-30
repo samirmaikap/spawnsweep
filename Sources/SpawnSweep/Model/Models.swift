@@ -240,6 +240,10 @@ struct Worktree: Identifiable, Hashable, Codable {
     var appMadeBy: Agent? {
         AgentCatalog.tools.first { $0.tool.appMadeWorktrees && $0.tool.worktreeMarker.map(path.contains) == true }
     }
+    /// What a person is told before removing an agent app's worktree; nil for any other worktree.
+    var savedChatWarning: String? {
+        appMadeBy.map { "\($0.rawValue) made this worktree. If a saved \($0.rawValue) chat still points here, it won't find these files until you restore it from the Recycle bin." }
+    }
     /// Autopilot never recycles an agent app's worktree; only a person decides that.
     var autopilotMayRecycle: Bool { status == .merged && appMadeBy == nil }
 }

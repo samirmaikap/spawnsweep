@@ -10,6 +10,8 @@ struct RuleMatch: @unchecked Sendable {
     let detail: String
     let wouldDo: String
     let did: String
+    /// A caution shown under this match in the Run now preview.
+    var warning: String?
     let act: @Sendable () -> Actions.Outcome
 }
 
@@ -59,7 +61,8 @@ extension AppModel {
                       now.timeIntervalSince(used) > Double(days) * 86400 else { return nil }
                 let name = "\(w.repoName) / \(w.branch ?? "detached")"
                 return RuleMatch(id: p + w.path, label: name, detail: w.sizeBytes.map(Fmt.bytes) ?? "",
-                                 wouldDo: "Would move \(name) to the recycle bin", did: "Moved \(name) to the recycle bin") {
+                                 wouldDo: "Would move \(name) to the recycle bin", did: "Moved \(name) to the recycle bin",
+                                 warning: w.savedChatWarning) {
                     Self.outcome(Actions.recycle(w), freed: w.sizeBytes)
                 }
             }
@@ -176,7 +179,7 @@ extension AppModel {
     func runNow(_ rule: Rule, force: Bool = true) {
         let ms = matches(for: rule, force: force)
         var spec = DialogSpec(icon: rule.kind.symbol, title: "Run “\(rule.name)” now?", subtitle: rule.kind.summary + ".",
-                              items: ms.map { DialogItem(id: $0.id, label: $0.label, detail: $0.detail) },
+                              items: ms.map { DialogItem(id: $0.id, label: $0.label, detail: $0.detail, warning: $0.warning) },
                               notes: [rule.kind.note], confirmTitle: "Run now")
         spec.activityTitle = "Ran “\(rule.name)”"
         let byID = Dictionary(ms.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
