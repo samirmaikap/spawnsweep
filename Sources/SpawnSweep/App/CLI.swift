@@ -222,9 +222,13 @@ extension CLI {
         assert(Scanner.worktreeFolder(Shell.home + "/conductor/workspaces/app/feat/src")?.1 == .conductor)
         assert(Scanner.worktreeFolder("/w/app/.claude/worktrees/feat/src")?.0 == "/w/app/.claude/worktrees/feat")
         assert(Scanner.agent(of: fake[71]!, table: fake) == .claudeApp, "Claude app in ~/Applications not recognised")
-        assert([Agent.vscode, .cursor, .windsurf, .antigravity, .kiro].allSatisfy { !Scanner.countsForSimulatorTiming($0) },
+        let plain = Shell.home + "/code/app", inTree = plain + "/.cursor/worktrees/feat/web"
+        assert([Agent.vscode, .cursor, .windsurf, .antigravity, .kiro].allSatisfy { !Scanner.countsForSimulatorTiming($0, cwd: plain) },
                "an editor's server would claim a simulator")
-        assert([Agent.claudeApp, .codex, .conductor].allSatisfy(Scanner.countsForSimulatorTiming))
+        assert([Agent.vscode, .cursor].allSatisfy { Scanner.countsForSimulatorTiming($0, cwd: inTree) },
+               "a worktree server stopped protecting its session's simulator")
+        assert(!Scanner.countsForSimulatorTiming(.conductor, cwd: plain), "a newly recognised app would claim a simulator")
+        assert([Agent.claudeApp, .codex].allSatisfy { Scanner.countsForSimulatorTiming($0, cwd: plain) })
         assert(Scanner.mayGetAppLink(Shell.home + "/code/app") && !Scanner.mayGetAppLink("/") && !Scanner.mayGetAppLink(Shell.home))
         assert(!Scanner.mayGetAppLink(Shell.home + "/Library/Application Support/Code"), "an app's own folder would become a session")
         // A sweep's group rows stand for strongly linked resources only; a weak one is stopped by ticking its own row.
@@ -236,6 +240,16 @@ extension CLI {
         assert(AppModel.sweepPick(swept, chosen: ["weak server"]).map(\.id) == ["weak server"], "a weak resource's own row didn't select it")
         assert(!Scanner.holdsSessionOpen(.vscode, hasStrongLink: true) && Scanner.holdsSessionOpen(.vscode, hasStrongLink: false)
                && Scanner.holdsSessionOpen(.claudeApp, hasStrongLink: true), "an editor's server hid an agent's leftovers")
+        // A server run in an editor's terminal is only weakly linked, so an idle session of those isn't finished work.
+        func linked(_ state: SessionState, _ link: LinkStrength, pinned: Bool = false) -> Session {
+            Session(folder: "/s", project: "s", agent: .vscode, state: state,
+                    resources: [Resource(id: "r", kind: .server, title: "", detail: "", link: link)],
+                    agentPids: [], pinned: pinned, isWorktree: false)
+        }
+        let idle = SessionState.idle(since: Date()), ended = SessionState.ended(since: nil)
+        assert(!linked(idle, .weak).needsAttention, "an editor terminal's server read as a finished session")
+        assert(linked(idle, .strong).needsAttention && linked(ended, .strong).needsAttention && linked(ended, .weak).needsAttention)
+        assert(!linked(.active, .strong).needsAttention && !linked(ended, .strong, pinned: true).needsAttention)
         // Space Lens scanning: each gathering moon starts hidden, arrives, and fades; the time tile reads sensibly.
         let s0 = GatherMoons.stage(0), sMid = GatherMoons.stage(0.55), sEnd = GatherMoons.stage(0.999)
         assert(s0.opacity == 0 && s0.travel == 0 && sMid.travel == 1 && sMid.opacity == 1 && sEnd.opacity < 0.01)
@@ -306,6 +320,12 @@ extension CLI {
                == ["Skipped 3 DerivedData items: Xcode is open. Quit it first.", "Skipped Caches · Foo: it changed since the scan.",
                    "Docker didn't stop.", "Couldn't remove 2 items: denied"], "repeated skips weren't grouped")
         assert(DialogView.grouped(["Skipped A · x: changed", "Skipped B · y: changed"]).count == 2, "different categories were merged")
+        // A preview scrolls once it's long, or once enough rows are tall with warnings to push the buttons off screen.
+        func rows(_ n: Int, warned: Int) -> [DialogItem] {
+            (0..<n).map { DialogItem(id: "\($0)", label: "", warning: $0 < warned ? "w" : nil) }
+        }
+        assert(DialogView.scrolls(rows(7, warned: 0)) && !DialogView.scrolls(rows(6, warned: 3)))
+        assert(DialogView.scrolls(rows(4, warned: 4)), "warned rows would push Cancel and Run now off screen")
         assert(SessionsPage.runningLine(total: 5, loose: 4) == "5 things running: 1 in active or pinned sessions, 4 not tied to an agent session.")
         assert(SessionsPage.runningLine(total: 1, loose: 1) == "1 thing running: 1 not tied to an agent session.")
         // Every screen counts ports from one list: Docker stacks' ports included, each port once, sorted by first port.

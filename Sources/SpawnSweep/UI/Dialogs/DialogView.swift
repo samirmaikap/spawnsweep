@@ -48,7 +48,7 @@ struct DialogView: View {
             if !spec.items.isEmpty {
                 // ponytail: long previews scroll inside a fixed box; short ones keep their natural height.
                 Group {
-                    if spec.items.count > 6 { ScrollView { itemList(spec) }.frame(height: 300) } else { itemList(spec) }
+                    if Self.scrolls(spec.items) { ScrollView { itemList(spec) }.frame(height: 300) } else { itemList(spec) }
                 }
                 .clayInset(radius: 16)
                 .padding(.top, 20)
@@ -74,6 +74,11 @@ struct DialogView: View {
             }
             .padding(.top, 24)
         }
+    }
+
+    /// Rows with a warning under them are tall, so a few of those need the box too.
+    static func scrolls(_ items: [DialogItem]) -> Bool {
+        items.count > 6 || items.filter { $0.warning != nil }.count > 3
     }
 
     private func itemList(_ spec: DialogSpec) -> some View {

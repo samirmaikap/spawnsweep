@@ -179,8 +179,14 @@ struct SessionDetailPage: View {
         return true
     }
 
-    /// VS Code (Cursor first for Cursor sessions), falling back to Finder.
+    /// The session's own editor when it is one and its app is in an Applications folder. Otherwise VS Code (Cursor
+    /// first for Cursor sessions), falling back to Finder.
     private static func openInEditor(_ folder: String, agent: Agent) {
+        if agent.tool.editorSupportFolder != nil, let app = Integrations.appPath(agent.tool) {
+            NSWorkspace.shared.open([URL(fileURLWithPath: folder)], withApplicationAt: URL(fileURLWithPath: app),
+                                    configuration: NSWorkspace.OpenConfiguration())
+            return
+        }
         let cursor = "com.todesktop.230313mxl4ozz", vscode = "com.microsoft.VSCode"
         let ids = agent == .cursor ? [cursor, vscode] : [vscode, cursor]
         if !ids.contains(where: { open(folder, with: $0) }) { NSWorkspace.shared.open(URL(fileURLWithPath: folder)) }
