@@ -19,9 +19,10 @@ struct RootView: View {
         ZStack {
             HStack(spacing: 0) {
                 Sidebar()
-                    .frame(width: 236)
+                    .frame(width: 248)
+                    .padding(10)
+                    .padding(.top, 32)   // the panel floats below the window's close, minimise and zoom buttons
                 ZStack(alignment: .topTrailing) {
-                    Canvas()
                     page
                         .transition(.opacity)
                         .id(model.page)
@@ -29,6 +30,7 @@ struct RootView: View {
                         .padding(.top, 30).padding(.trailing, 32)
                 }
             }
+            .background(Canvas())   // behind the sidebar too, so its glass has the glows to pick up
             // Only while a dialog or the palette is up: even at radius 0 a blur renders the whole window offscreen.
             .modifier(BlurWhen(isOn: model.dialog != nil || model.paletteOpen))
             .allowsHitTesting(model.dialog == nil && !model.paletteOpen)
@@ -65,10 +67,8 @@ struct RootView: View {
 
     @ViewBuilder private var page: some View {
         switch model.page {
-        case .sessions:
-            if let folder = model.sessionDetail { SessionDetailPage(folder: folder) } else { SessionsPage() }
-        case .ports: PortsPage()
-        case .resources: ResourcesPage()
+        case .home:
+            if let folder = model.sessionDetail { SessionDetailPage(folder: folder) } else { HomePage() }
         case .mac: MacOverviewPage()
         case .junk: JunkPage()
         case .largeFiles: LargeFilesPage()
@@ -104,56 +104,51 @@ struct PaletteHint: View {
     }
 }
 
-/// Glass sidebar: brand, grouped sections of large clay icons, Settings pinned at the bottom.
+/// Floating glass sidebar: brand, grouped pages, Settings pinned at the bottom. What sits inside is solid.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                AppMark(size: 42)
+                AppMark(size: 38)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text("SpawnSweep").font(.display(19)).tracking(-0.4).foregroundStyle(Theme.text)
+                        Text("SpawnSweep").font(.display(18)).tracking(-0.4).foregroundStyle(Theme.text)
                         if model.license.isPro { ProPill() }
                     }
-                    Text("On your Mac. Only.").font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                    Text("Cleanup stays on your Mac.").font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 }
             }
-            .padding(.leading, 20)
-            .padding(.top, 46)
+            .padding(.leading, 18)
+            .padding(.top, 34)
             .padding(.bottom, 16)
 
+            // Scrolls when the window is too short for every section.
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Page.sections, id: \.0) { title, pages in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(1.4)
-                                .foregroundStyle(Theme.secondary.opacity(0.85))
-                                .padding(.leading, 22).padding(.bottom, 4)
+                            Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(1.2)
+                                .foregroundStyle(Theme.secondary.opacity(0.9))
+                                .padding(.leading, 12).padding(.bottom, 4)
+                                .accessibilityLabel(title)
+                                .accessibilityAddTraits(.isHeader)
                             ForEach(pages) { p in SidebarItem(page: p, selected: model.page.sidebarPage == p) }
                         }
                     }
                 }
-                .padding(.bottom, 12)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 12)   // room for the last row's selection shadow
             }
             .scrollIndicators(.never)
 
             if Edition.hasPro && !model.license.isPro { SidebarProCard().padding(.top, 6) }
             SidebarItem(page: .settings, selected: model.page == .settings)
-                .padding(.bottom, 18).padding(.top, 6)
+                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 14)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background {
-            ZStack {
-                VisualEffect(material: .sidebar)
-                LinearGradient(colors: [Theme.sidebar.opacity(0.35), Theme.sidebar.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-            }
-        }
-        .overlay(alignment: .trailing) {
-            LinearGradient(colors: [Theme.clayHighlight.opacity(0.6), Theme.border.opacity(0.4)], startPoint: .top, endPoint: .bottom)
-                .frame(width: 1)
-        }
+        .clay(radius: 26)
     }
 }
 
@@ -163,44 +158,51 @@ struct SidebarItem: View {
     let selected: Bool
     @State private var hover = false
 
-    private var count: (Int, Bool)? {
+    /// The number beside a page, its colours, and what it counts for VoiceOver. Nothing at zero.
+    private var badge: (count: Int, ink: Color, fill: Color, counts: String)? {
+        let b: (count: Int, ink: Color, fill: Color, counts: String)
         switch page {
-        case .sessions: let n = model.attentionSessions.count; return n > 0 ? (n, true) : nil
-        case .ports: let n = model.workspace.openPorts.count; return n > 0 ? (n, false) : nil
-        case .recycle: return model.bin.isEmpty ? nil : (model.bin.count, false)
+        case .home: b = (model.attentionSessions.count, Theme.accentText, Theme.accentFill, "Need attention")
+        case .recycle: b = (model.bin.count, Theme.secondary, Theme.tint, "In the bin")
+        case .safety: b = (model.workspace.tunnels.count, .white, Theme.rose, "Open tunnels")
         default: return nil
         }
+        return b.count > 0 ? b : nil
     }
 
     var body: some View {
+        let pro = Edition.hasPro && !model.license.isPro && [.mac, .autopilot].contains(page)
+        let badge = self.badge
         Button { model.go(page) } label: {
-            HStack(spacing: 12) {
-                IconTile(symbol: page.symbol, size: 30, tone: page.tone)
-                Text(page.title).font(.system(size: 14, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? Theme.text : Theme.text.opacity(0.8))
+            HStack(spacing: 11) {
+                IconTile(symbol: page.symbol, size: 28,
+                         tone: ClayTone(fill: selected ? Theme.accentFill : Theme.tint.opacity(0.8),
+                                        glyph: selected ? Theme.accentText : Theme.secondary))
+                Text(page.title).font(.system(size: 13.5, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(Theme.text.opacity(selected ? 1 : 0.85))
                 Spacer(minLength: 4)
-                if [.mac, .autopilot].contains(page) && !model.license.isPro { ProPill() }
-                if let (n, alert) = count {
-                    Text("\(n)").font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(alert ? Theme.amberText : Theme.secondary)
+                if pro { ProPill() }
+                if let badge {
+                    Text("\(badge.count)").font(.system(size: 11, weight: page == .safety ? .bold : .semibold)).monospacedDigit()
+                        .foregroundStyle(badge.ink)
                         .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(alert ? Theme.amberFill : Theme.tint))
+                        .background(badge.fill, in: Capsule())
                 }
             }
             .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 4)
             .background {
-                if selected {
-                    ClayBackground(radius: 16, fill: AnyShapeStyle(Theme.surface), glass: false)
-                } else if hover {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface.opacity(0.4))
+                if selected || hover {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.surface.opacity(selected ? 0.85 : 0.4))
+                        .shadow(color: selected ? Theme.clayShadow : .clear, radius: 8, y: 4)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 12)
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.12), value: hover)
+        .accessibilityLabel(page.title)
+        .accessibilityValue([pro ? "Pro" : nil, badge.map { "\($0.counts): \($0.count)" }].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

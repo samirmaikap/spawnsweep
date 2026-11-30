@@ -180,7 +180,7 @@ struct ConnectionsPage: View {
 
     private func observed(_ agent: Agent, _ status: Integrations.Status) {
         let name = agent.rawValue
-        var notes = [agent.tool.tracksSessions ? "Sessions and servers started from \(name) appear on Sessions."
+        var notes = [agent.tool.tracksSessions ? "Sessions and servers started from \(name) appear on Home."
                                                : "Servers \(name) starts are still found, but they aren't labelled \(name)."]
         if let folder = agent.tool.worktreeHome {
             notes.append("Worktrees in ~/\(folder) appear in Storage."
@@ -344,7 +344,7 @@ extension AppModel {
     }
 }
 
-/// The Sessions page's offer to add the SpawnSweep pane to Claude, shown where Claude is on this Mac and the pane
+/// Home's offer to add the SpawnSweep pane to Claude, shown where Claude is on this Mac and the pane
 /// isn't on yet. Gone after Not now, or once added; Connections keeps the switch either way.
 struct ClaudePaneBanner: View {
     @Environment(AppModel.self) private var model

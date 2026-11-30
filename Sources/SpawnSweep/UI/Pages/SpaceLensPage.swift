@@ -27,7 +27,7 @@ struct SpaceLensPage: View {
 
     // MARK: - Start and scanning
 
-    /// Laid out like the Sessions hero: words and the app's pill button on the left, the moon on the right.
+    /// Words and the app's pill button on the left, the moon on the right.
     private var startCard: some View {
         HeroCard {
             HStack(spacing: 32) {
@@ -91,7 +91,7 @@ struct SpaceLensPage: View {
         .animation(.easeOut(duration: 0.4), value: lens.done)
     }
 
-    /// The Sessions page's stat tiles: what's measured, how far through the disk, and time.
+    /// Stat tiles: what's measured, how far through the disk, and time.
     private func scanTiles(elapsed: TimeInterval) -> some View {
         let percent: String = "\(Int(lens.done * 100))%"
         let of: String = lens.diskUsed > 0 ? "Of \(Fmt.bytes(lens.diskUsed)) in use" : "Of your disk"

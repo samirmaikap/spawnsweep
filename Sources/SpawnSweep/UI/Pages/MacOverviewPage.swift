@@ -155,9 +155,9 @@ struct MacOverviewPage: View {
                     }
                     if leftovers > 0 {
                         Tile(title: "Agent leftovers", value: mem(leftovers), caption: "Servers and tools agents left running.") {
-                            IconTile(symbol: Page.sessions.symbol, size: 50, tone: .sage)
+                            IconTile(symbol: Page.home.symbol, size: 50, tone: .sage)
                         } action: {
-                            NavLink(title: "Review in Sessions") { model.go(.sessions) }
+                            NavLink(title: "Review on Home") { model.go(.home) }
                         }
                     }
                 }

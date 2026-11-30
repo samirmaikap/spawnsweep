@@ -160,13 +160,13 @@ struct MenuBarView: View {
         let n = model.sweepResources.count
         return VStack(spacing: 10) {
             if n > 0 {
-                Button { open { model.go(.sessions); model.reviewSweep() } } label: {
+                Button { open { model.go(.home); model.reviewSweep() } } label: {
                     Text("Put away \(n) leftover\(n == 1 ? "" : "s")").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.primary)
             }
             HStack {
-                Button("Open workspace") { open { model.go(.sessions) } }.buttonStyle(.quiet)
+                Button("Open workspace") { open { model.go(.home) } }.buttonStyle(.quiet)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain)
                     .font(.system(size: 12)).foregroundStyle(Theme.secondary)

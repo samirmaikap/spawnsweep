@@ -65,7 +65,7 @@ struct AutopilotPage: View {
                     BudgetTile(symbol: "iphone", tone: .lilac, title: "Booted simulators",
                                subtitle: "Notify when more than \(model.prefs.budgetSimulators) device\(model.prefs.budgetSimulators == 1 ? " is" : "s are") running. \(booted) booted now.\(alertsOff)",
                                over: booted > model.prefs.budgetSimulators,
-                               review: ("Review devices", { model.go(.resources) })) {
+                               review: ("Review devices", { model.go(.home) })) {
                         ClayPicker(title: "Booted simulators", selection: $model.prefs.budgetSimulators,
                                    options: Self.options([1, 2, 3, 4, 5], model.prefs.budgetSimulators).map { ($0, "\($0) device\($0 == 1 ? "" : "s")") })
                     }

@@ -174,7 +174,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                 model.prefs.snoozedUntil["ended"] = Date().addingTimeInterval(86400)
             } else {
                 model.openMainWindow()
-                model.go(.sessions)
+                model.go(.home)
                 model.reviewSweep()
             }
             done()

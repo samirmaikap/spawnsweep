@@ -126,9 +126,9 @@ struct ClayTone: Equatable {
 extension Page {
     var tone: ClayTone {
         switch self {
-        case .sessions, .safety, .welcome: return .sage
-        case .ports, .connections: return .sky
-        case .resources, .settings: return .lilac
+        case .home, .safety, .welcome: return .sage
+        case .connections: return .sky
+        case .settings: return .lilac
         case .mac: return .sky
         case .junk: return .peach
         case .largeFiles: return .sand
@@ -142,7 +142,7 @@ extension Page {
 
     /// Sidebar groups (§6 order kept within and across groups).
     static let sections: [(String, [Page])] = [
-        ("Overview", [.sessions, .ports, .resources, .mac]),
+        ("Overview", [.home, .mac]),
         ("Clean up", [.storage, .recycle]),
         ("Automate", [.autopilot, .connections]),
         ("Trust", [.safety, .activity])
@@ -288,8 +288,8 @@ struct Canvas: View {
             Circle().fill(Theme.glow2.opacity(0.8)).frame(width: 460).blur(radius: 110).offset(x: -380, y: 260)
             Circle().fill(Theme.glow3.opacity(0.55)).frame(width: 380).blur(radius: 110).offset(x: 420, y: 380)
         }
-        .clipped()   // the glows must not spill over the sidebar
-        .allowsHitTesting(false)   // clipping doesn't limit clicks: unseen overflow would take the sidebar's
+        .clipped()   // the glows stay inside what the canvas covers
+        .allowsHitTesting(false)   // decoration only; clipping alone doesn't limit clicks
         .ignoresSafeArea()
     }
 }
@@ -515,6 +515,9 @@ struct TierTag: View {
 }
 
 extension Session {
+    /// "Claude Code · feature/email-flow"
+    var agentAndBranch: String { [agent.rawValue, branch].compactMap { $0 }.joined(separator: " · ") }
+
     var badge: Badge {
         if pinned { return Badge(text: "Pinned", style: .pinned) }
         switch state {
@@ -804,7 +807,7 @@ struct WarningBanner: View {
     }
 }
 
-/// Big number with a caption, as in the session overview strip.
+/// Big number with a caption, for stat tiles.
 struct StatBlock: View {
     let value: String
     let label: String
@@ -814,6 +817,23 @@ struct StatBlock: View {
                 .contentTransition(.numericText())
             Text(label).font(.system(size: 13)).foregroundStyle(Theme.secondary)
         }
+    }
+}
+
+/// One number in its own clay tile, a clay icon above it. Shared by session detail and Space Lens.
+struct SessionStatTile<Content: View>: View {
+    let symbol: String
+    let tone: ClayTone
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            IconTile(symbol: symbol, size: 44, tone: tone)
+            content()
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clay(radius: 22, glass: false)
     }
 }
 
@@ -1018,7 +1038,7 @@ enum MenuBarIcon {
 
 // MARK: - Glass
 
-/// NSVisualEffectView for navigation chrome (sidebar, popover). Falls back to opaque with Reduce Transparency.
+/// NSVisualEffectView for the menu bar popover. Falls back to opaque with Reduce Transparency.
 struct VisualEffect: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .sidebar
     var blending: NSVisualEffectView.BlendingMode = .behindWindow
