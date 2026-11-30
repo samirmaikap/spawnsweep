@@ -4,8 +4,18 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False while the window is closed, minimized, on another Space or fully covered. macOS keeps a closed SwiftUI
+    /// window alive, so without this the whole glass UI redraws after every scan with nobody looking.
+    @State private var isOnScreen = true
 
     var body: some View {
+        Group {
+            if isOnScreen { content } else { Theme.bg.ignoresSafeArea().frame(minWidth: 1040, minHeight: 720) }
+        }
+        .background(WindowVisibility { isOnScreen = $0 })
+    }
+
+    private var content: some View {
         ZStack {
             HStack(spacing: 0) {
                 Sidebar()
@@ -19,7 +29,8 @@ struct RootView: View {
                         .padding(.top, 30).padding(.trailing, 32)
                 }
             }
-            .blur(radius: model.dialog != nil || model.paletteOpen ? 14 : 0)
+            // Only while a dialog or the palette is up: even at radius 0 a blur renders the whole window offscreen.
+            .modifier(BlurWhen(isOn: model.dialog != nil || model.paletteOpen))
             .allowsHitTesting(model.dialog == nil && !model.paletteOpen)
 
             if model.dialog != nil {
@@ -191,5 +202,45 @@ struct SidebarItem: View {
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.12), value: hover)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Reports whether the window holding it can be seen at all (`NSWindow.occlusionState`), now and on every change.
+struct WindowVisibility: NSViewRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> Probe { Probe(onChange: onChange) }
+    func updateNSView(_ view: Probe, context: Context) { view.onChange = onChange }
+
+    final class Probe: NSView {
+        var onChange: (Bool) -> Void
+        private var token: NSObjectProtocol?
+
+        init(onChange: @escaping (Bool) -> Void) { self.onChange = onChange; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let token { NotificationCenter.default.removeObserver(token) }
+            token = nil
+            guard let window else { return }
+            token = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
+                                                           object: window, queue: .main) { [weak self] _ in self?.report() }
+            report()
+        }
+
+        private func report() {
+            guard let window else { return }
+            onChange(window.occlusionState.contains(.visible))
+        }
+
+        deinit { if let token { NotificationCenter.default.removeObserver(token) } }
+    }
+}
+
+private struct BlurWhen: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        if isOn { content.blur(radius: 14) } else { content }
     }
 }
