@@ -471,19 +471,22 @@ extension CLI {
             Session(folder: "/w/" + project, project: project, agent: agent, state: state, resources: resources, agentPids: [],
                     pinned: pinned, isWorktree: false)
         }
-        func device(_ udid: String) -> Device {
-            Device(udid: udid, name: "iPhone 16", runtime: "iOS 26.0", booted: true, dataBytes: 0, lastUsed: nil)
+        func device(_ udid: String, bootedMinutes: Double = 180) -> Device {
+            var d = Device(udid: udid, name: "iPhone 16", runtime: "iOS 26.0", booted: true, dataBytes: 0, lastUsed: nil)
+            d.bootedAt = Date(timeIntervalSinceNow: -bootedMinutes * 60 - 5)
+            return d
         }
         func simulator(_ udid: String) -> Resource {
             Resource(id: "sim:\(udid)", kind: .simulator, title: "iPhone 16 · iOS 26.0", detail: "Booted", memoryBytes: gb, udid: udid)
         }
-        /// The resources a row stands for: an idle session's row lists only what a sweep may stop.
-        func listed(_ row: HomeRow, _ ws: Workspace) -> [String] {
-            switch row.kind {
-            case .session(let folder): return ws.sessions.first { $0.folder == folder }!.sweepable.map(\.id)
-            case .resource(let r): return [r.id]
-            case .device(let d): return ["sim:\(d.udid)"]
-            }
+        /// The ids a row stands for, by the same function the view reads them with.
+        func listed(_ row: HomeRow, _ ws: Workspace, idle: Bool) -> [String] {
+            HomeSections.resources(of: row, idle: idle, in: ws).map(\.id)
+        }
+        /// Every id the two lists show between them, repeats included.
+        func shown(_ ws: Workspace, _ idleSims: [Device]) -> [String] {
+            let home = HomeSections.split(ws, finished: ws.sessions.filter(\.isFinished), idleSims: idleSims)
+            return (home.running.flatMap { listed($0, ws, idle: false) } + home.idle.flatMap { listed($0, ws, idle: true) }).sorted()
         }
         let ended = SessionState.ended(since: Date(timeIntervalSinceNow: -7200)), open = SessionState.idle(since: Date())
         let decize = session("decize-webapp", .claudeCode, .active, [server("d", [3000], 2 * gb)])
@@ -501,9 +504,10 @@ extension CLI {
         assert(!idle.contains { $0.title == "lp-site" }, "an editor-hosted server went Idle while the editor is open")
         assert(running.first { $0.title == "Not tied to a session" }!.visibleChips == [":8080", ":8081", "+1"])
         assert(HomeSections.split(Workspace(), finished: [], idleSims: []).scanned == false)
-        let simRows = (running + idle).filter { listed($0, ws).contains("sim:S1") }
-        assert(simRows.count == 1, "the idle simulator is listed \(simRows.count) times")
-        assert(idle.contains { $0.id == simRows[0].id }, "the idle simulator isn't under Idle")
+        assert(shown(ws, [sim]) == ws.allResources.map(\.id).sorted(), "listed: \(shown(ws, [sim]))")
+        assert(idle.contains { listed($0, ws, idle: true) == ["sim:S1"] }, "the idle simulator isn't under Idle")
+        let simDetail: String = idle.first { $0.id == "device:S1" }?.detail ?? ""
+        assert(simDetail == "Booted 3h 0m ago, not tied to a session", "idle simulator row claims too much: \(simDetail)")
         assert(running[1].detail == "Antigravity · Editor open", "editor row: \(running[1].detail)")
         assert(running[1].live)
         assert(HomeRow.capped([":1", ":2"]) == [":1", ":2"])
@@ -523,20 +527,40 @@ extension CLI {
         let spec = AppModel.sweepDialog(set)
         let ticked = Set(spec.items.filter(\.checked).map(\.id))
         let stopped = AppModel.sweepPick(set.all, chosen: ticked).map(\.id).sorted()
-        assert(stopped == lists.idle.flatMap { listed($0, full) }.sorted(), "the sweep and Idle disagree: \(stopped)")
+        assert(stopped == lists.idle.flatMap { listed($0, full, idle: true) }.sorted(), "the sweep and Idle disagree: \(stopped)")
         assert(stopped == ["c", "m", "sim:S1", "sim:S2"], "swept: \(stopped)")
         assert(Set(set.all.map(\.id)).isDisjoint(with: ["d", "e", "n", "w", "ww", "p", "kept", "sim:S3"]),
                "the sweep could stop something that isn't idle")
         assert(spec.title == "Put away 2 sessions and 1 idle simulator?", "sweep title: \(spec.title)")
         assert(spec.action != nil)
         let order: [String] = lists.running.map(\.title)
-        assert(order == ["decize-webapp", "pinned", "idle-open", "lp-site", "Not tied to a session"],
+        assert(order == ["decize-webapp", "pinned", "idle-open", "mixed", "lp-site", "Not tied to a session"],
                "active, then pinned, then by memory: \(order)")
         let mixedRow = lists.idle.first { $0.title == "mixed" }!
         let mixedBytes: Int64 = gb + 400_000_000
         assert(mixedRow.chips == [":4200", "iPhone 16"], "an idle row lists more than it stops: \(mixedRow.chips)")
         assert(mixedRow.memoryBytes == mixedBytes)
         assert(mixedRow.detail.hasSuffix("2 more stay running"), "kept resources aren't mentioned: \(mixedRow.detail)")
+        assert(shown(full, full.devices) == full.allResources.map(\.id).sorted(), "listed: \(shown(full, full.devices))")
+
+        // An agent's leftover beside a server in a code editor's terminal, and one beside a protected port: the scanner
+        // calls such a session ended, yet what a sweep leaves has to stay under Running now.
+        let beside = session("beside-editor", .codex, ended, [server("left", [6001], gb), server("term", [6002], 500_000_000, link: .weak)])
+        let guarded = session("beside-protected", .codex, ended,
+                              [server("gone", [6101], gb), server("db", [6102], 200_000_000, protected: true)])
+        let leftovers = Workspace(sessions: [beside, guarded], scannedAt: Date())
+        let both = HomeSections.split(leftovers, finished: leftovers.sessions, idleSims: [])
+        let everything: [String] = shown(leftovers, [])
+        assert(everything == ["db", "gone", "left", "term"], "something running is missing from Home or listed twice: \(everything)")
+        let term = both.running.first { $0.id == "kept:/w/beside-editor" }
+        assert(term?.chips == [":6002"], "the editor's server has no row under Running now")
+        assert(term?.memoryBytes == 500_000_000, "its memory isn't counted")
+        assert(term?.live == false)
+        let db = both.running.first { $0.id == "kept:/w/beside-protected" }
+        assert(db?.chips == [":6102"], "the protected port left Home")
+        let guardedRow: [Bool] = db.map { HomeSections.resources(of: $0, idle: false, in: leftovers).map(\.protected) } ?? []
+        assert(guardedRow == [true], "its row wouldn't show Protected: \(guardedRow)")
+        assert(both.idle.map(\.chips).sorted { $0[0] < $1[0] } == [[":6001"], [":6101"]], "an idle row lists what a sweep leaves")
 
         // With only simulators idle the sweep still acts, and says what it will do.
         let simsOnly = AppModel.sweepDialog(HomeSections.idleSet(ws, finished: [], idleSims: [sim]))
@@ -547,6 +571,49 @@ extension CLI {
         let nothing = AppModel.sweepDialog(HomeSections.idleSet(ws, finished: [], idleSims: []))
         assert(nothing.action == nil)
         assert(nothing.items.isEmpty)
+
+        // A simulator no session owns is ticked only when nothing says it may be in use.
+        let now = Date()
+        func hold(_ minutes: Double?, agents: Bool = false) -> String? {
+            var d = device("S9")
+            d.bootedAt = minutes.map { now.addingTimeInterval(-$0 * 60) }
+            return HomeSections.holdReason(d, agentsRunning: agents, now: now)
+        }
+        assert(hold(180) == nil)
+        assert(hold(180, agents: true) == "an agent is running")
+        assert(hold(1) == "booted 1 minute ago")
+        assert(hold(29.5) == "booted 29 minutes ago")
+        assert(hold(30) == nil)
+        assert(hold(nil) == "boot time unknown", "an unknown boot time counted as old")
+
+        // Held while an agent runs: listed as idle, offered unticked, and every word stays true with nothing ticked.
+        var busy = ws
+        busy.agentFolders = ["/w/decize-webapp": .claudeCode]
+        let heldSet = HomeSections.idleSet(busy, finished: [], idleSims: [sim])
+        let held = AppModel.sweepDialog(heldSet)
+        assert(HomeSections.split(busy, finished: [], idleSims: [sim]).idle.count == 1, "a held simulator left Idle")
+        assert(heldSet.resources.isEmpty, "the menu bar would count a simulator the preview leaves unticked")
+        assert(held.items.map(\.checked) == [false], "ticked while an agent runs")
+        assert(held.items.map(\.detail) == ["an agent is running"])
+        assert(held.title == "Choose what to shut down", "nothing ticked: \(held.title)")
+        assert(held.subtitle.hasPrefix("Nothing is ticked"), "nothing ticked: \(held.subtitle)")
+        assert(held.confirmTitle == "Shut Down", "nothing ticked: \(held.confirmTitle)")
+        assert(held.activityTitle == "End-of-day sweep", "nothing ticked: \(held.activityTitle ?? "")")
+        assert(held.action != nil, "a held simulator can't be ticked and shut down")
+        assert(AppModel.sweepPick(heldSet.all, chosen: ["sim:S1"]).map(\.id) == ["sim:S1"], "ticking it would do nothing")
+
+        // Something ticked and something held: the words count only what is ticked.
+        let part = AppModel.sweepDialog(HomeSections.idleSet(busy, finished: [codex], idleSims: [sim]))
+        assert(part.title == "Put away 1 session?", "session and held simulator: \(part.title)")
+        assert(part.confirmTitle == "Stop Ticked", "session and held simulator: \(part.confirmTitle)")
+        assert(part.activityTitle == "End-of-day sweep", "session and held simulator: \(part.activityTitle ?? "")")
+        var two = ws
+        two.unattached.append(simulator("S4"))
+        let some = AppModel.sweepDialog(HomeSections.idleSet(two, finished: [], idleSims: [sim, device("S4", bootedMinutes: 5)]))
+        assert(some.items.map(\.checked) == [true, false], "a simulator booted minutes ago is ticked")
+        assert(some.items.map(\.detail) == ["1 device", "booted 5 minutes ago"])
+        assert(some.title == "Shut down 1 idle simulator?", "one of two held: \(some.title)")
+        assert(some.activityTitle == "End-of-day sweep", "one of two held: \(some.activityTitle ?? "")")
 
         // A pin or a protected port counts at once, without waiting for the next scan.
         var prefs = Prefs()

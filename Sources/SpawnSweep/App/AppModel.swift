@@ -154,7 +154,7 @@ final class AppModel {
     // MARK: - Derived numbers used across pages
 
     var attentionSessions: [Session] { workspace.sessions.filter(\.needsAttention) }
-    /// What nothing is using right now: Home's Idle section, and what a sweep stops.
+    /// What nothing seems to be using right now: Home's Idle section, and what a sweep previews.
     var idleSet: IdleSet { HomeSections.idleSet(workspace, finished: finishedSessions, idleSims: idleSimulators) }
     /// What a sweep stops with the rows it ticks by default.
     var sweepResources: [Resource] { idleSet.resources }
@@ -400,34 +400,45 @@ final class AppModel {
 
     func reviewSweep() { present(Self.sweepDialog(idleSet)) }
 
-    /// The sweep's preview: what Home's Idle section lists, ticked, plus the weak links of those sessions, unticked.
+    /// The sweep's preview: what Home's Idle section lists, ticked unless a simulator may be in use, plus the weak links
+    /// of those sessions, unticked.
     nonisolated static func sweepDialog(_ idle: IdleSet) -> DialogSpec {
         let rs = idle.sessions.flatMap(\.sweepable)
         func count(_ kinds: Set<ResourceKind>) -> [Resource] { rs.filter { kinds.contains($0.kind) } }
         var items: [DialogItem] = []
         let servers = count([.server]), watchers = count([.watcher, .browser]), stacks = count([.stack])
-        let sims = count([.simulator, .emulator]) + idle.simulators.map(\.resource), tunnels = count([.tunnel])
+        let sims = count([.simulator, .emulator]), tunnels = count([.tunnel])
         if !servers.isEmpty { items.append(DialogItem(id: "server", label: "Dev servers & process groups", detail: "\(servers.count) server\(servers.count == 1 ? "" : "s")")) }
         if !watchers.isEmpty { items.append(DialogItem(id: "watcher", label: "Watchers and headless browsers", detail: "\(watchers.count) process\(watchers.count == 1 ? "" : "es")")) }
         for s in stacks { items.append(DialogItem(id: s.id, label: s.title, detail: "\(s.containerIDs.count) containers")) }
         for d in sims { items.append(DialogItem(id: d.id, label: d.title, detail: "1 device")) }
+        for sim in idle.simulators {   // one that may be in use is offered unticked, saying why
+            items.append(DialogItem(id: sim.resource.id, label: sim.resource.title, detail: sim.hold ?? "1 device", checked: sim.hold == nil))
+        }
         if !tunnels.isEmpty { items.append(DialogItem(id: "tunnel", label: "Public tunnels", detail: "\(tunnels.count)")) }
         for w in idle.weak { items.append(DialogItem(id: w.id, label: w.title, detail: "linked by name or timing", checked: false)) }
-        let n = idle.sessions.count, m = idle.simulators.count
+        // The words count only what is ticked.
+        let n = idle.sessions.count, m = idle.simulators.filter { $0.hold == nil }.count
+        let held = idle.simulators.count - m
         var parts: [String] = []
         if n > 0 { parts.append("\(n) session\(n == 1 ? "" : "s")") }
         if m > 0 { parts.append("\(m) idle simulator\(m == 1 ? "" : "s")") }
         let what: String = parts.joined(separator: " and ")
-        let simulatorsOnly = n == 0 && m > 0
+        let simulatorsOnly = n == 0
         let title: String = simulatorsOnly ? "Shut down \(what)?" : "Put away \(what)?"
         let subtitle: String = simulatorsOnly ? "Their apps and data stay." : "Stop the resources they started. Keep every line of work."
+        let confirm: String = simulatorsOnly ? "Shut Down" : held == 0 ? "Stop All Idle" : "Stop Ticked"
         var spec = DialogSpec(title: title, subtitle: subtitle, items: items,
                               notes: ["Only what finished sessions left and idle simulators are included. Open, active and pinned sessions keep running. Worktrees, source files, and uncommitted changes remain."],
-                              confirmTitle: simulatorsOnly ? "Shut Down" : "Stop All Idle")
-        spec.activityTitle = "End-of-day sweep · \(what)"
+                              confirmTitle: confirm)
+        // With something held, the person decides what goes, so the log's title gives no count.
+        spec.activityTitle = held == 0 ? "End-of-day sweep · \(what)" : "End-of-day sweep"
         let all = idle.all
         spec.action = { chosen in Actions.stopAll(Self.sweepPick(all, chosen: chosen)) }
-        if what.isEmpty {
+        if what.isEmpty && held > 0 {
+            spec.title = "Choose what to shut down"
+            spec.subtitle = "Nothing is ticked yet. Tick a simulator to shut it down; its apps and data stay."
+        } else if what.isEmpty {
             spec.title = "Nothing to put away"
             spec.subtitle = "No finished session has anything left to stop, and no simulator is idle."
             spec.action = nil

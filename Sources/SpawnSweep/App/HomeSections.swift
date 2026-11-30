@@ -14,6 +14,8 @@ struct HomeRow: Identifiable {
     let kind: Kind
 
     var visibleChips: [String] { Self.capped(chips) }
+    /// The row for what a finished session leaves running; its Idle row has what a sweep stops.
+    var isLeftOut: Bool { id.hasPrefix("kept:") }
 
     /// At most two chips, then "+N", so a row fits the narrowest window.
     static func capped(_ chips: [String]) -> [String] {
@@ -21,28 +23,63 @@ struct HomeRow: Identifiable {
     }
 }
 
-/// What nothing is using. Home's Idle section lists it and the sweep ("Stop All Idle") stops it, so the two share this.
+/// What nothing seems to be using. Home's Idle section lists it and the sweep ("Stop All Idle") previews it, so the two
+/// share this.
 struct IdleSet {
     /// Ended sessions with something a sweep may stop.
     var sessions: [Session] = []
-    /// Booted simulators no listed session owns, each with the resource that shuts it down.
-    var simulators: [(device: Device, resource: Resource)] = []
+    /// Booted simulators no listed session owns, each with the resource that shuts it down and, when it may be in use
+    /// after all, why a sweep leaves it unticked.
+    var simulators: [(device: Device, resource: Resource, hold: String?)] = []
 
     /// What a sweep stops with the rows it ticks by default.
-    var resources: [Resource] { sessions.flatMap(\.sweepable) + simulators.map(\.resource) }
+    var resources: [Resource] { sessions.flatMap(\.sweepable) + simulators.filter { $0.hold == nil }.map(\.resource) }
     /// Linked to one of those sessions by name or timing only: offered unticked.
     var weak: [Resource] { sessions.flatMap { $0.resources.filter { $0.link == .weak && !$0.protected } } }
     /// Everything a sweep's preview can stop.
-    var all: [Resource] { resources + weak }
+    var all: [Resource] { sessions.flatMap(\.sweepable) + simulators.map(\.resource) + weak }
 }
 
-/// Splits a scan into Home's "Running now" and "Idle". Everything running is in exactly one of them.
+/// Splits a scan into Home's "Running now" and "Idle". Every running resource is listed by exactly one row.
 enum HomeSections {
     static func idleSet(_ ws: Workspace, finished: [Session], idleSims: [Device]) -> IdleSet {
         // The scanner files a booted simulator under `unattached` only when no listed session owns it.
         let loose = Dictionary(ws.unattached.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return IdleSet(sessions: finished.filter(\.isFinished),
-                       simulators: idleSims.compactMap { d in loose["sim:\(d.udid)"].map { (device: d, resource: $0) } })
+        let agentsRunning = !ws.agentFolders.isEmpty, now = Date()
+        var set = IdleSet(sessions: finished.filter(\.isFinished))
+        set.simulators = idleSims.compactMap { d in
+            loose["sim:\(d.udid)"].map { (device: d, resource: $0, hold: holdReason(d, agentsRunning: agentsRunning, now: now)) }
+        }
+        return set
+    }
+
+    /// Why a sweep leaves a simulator no session owns unticked, or nil to tick it. The scanner ties a simulator to a
+    /// session only through a server that session started around its boot, so an agent doing native work, or a person
+    /// who just booted one, looks the same as nobody. An unknown boot time counts as recent.
+    static func holdReason(_ d: Device, agentsRunning: Bool, now: Date) -> String? {
+        if agentsRunning { return "an agent is running" }
+        guard let booted = d.bootedAt else { return "boot time unknown" }
+        let minutes = Int(now.timeIntervalSince(booted) / 60)
+        return minutes < 30 ? "booted \(minutes) minute\(minutes == 1 ? "" : "s") ago" : nil
+    }
+
+    /// What a row stands for: what it lists, and what its button and menu may act on.
+    static func resources(of row: HomeRow, idle: Bool, in ws: Workspace) -> [Resource] {
+        switch row.kind {
+        case .session(let folder):
+            guard let s = ws.sessions.first(where: { $0.folder == folder }) else { return [] }
+            if idle { return s.sweepable }
+            return row.isLeftOut ? leftOut(s) : s.resources
+        case .resource(let r): return [r]
+        case .device(let d): return ws.unattached.filter { $0.id == "sim:\(d.udid)" }
+        }
+    }
+
+    /// What a sweep leaves of a finished session: weak links, such as a server in a code editor's terminal, and
+    /// protected ports.
+    private static func leftOut(_ s: Session) -> [Resource] {
+        let swept = s.sweepable
+        return s.resources.filter { !swept.contains($0) }
     }
 
     static func split(_ ws: Workspace, finished: [Session], idleSims: [Device]) -> (scanned: Bool, running: [HomeRow], idle: [HomeRow]) {
@@ -55,6 +92,7 @@ enum HomeSections {
                 let rank: Int = s.state.isActive ? 0 : s.pinned ? 1 : 2
                 return (rank, runningRow(s))
             }
+        ranked += set.sessions.filter { !leftOut($0).isEmpty }.map { (rank: 2, row: leftOutRow($0)) }
         ranked += ws.unattached.filter { !idleLoose.contains($0.id) }.map { (rank: 2, row: looseRow($0)) }
         ranked.sort { a, b in a.rank != b.rank ? a.rank < b.rank : bigger(a.row, b.row) }
         let idle = set.sessions.map(idleRow) + set.simulators.map { simulatorRow($0.device, $0.resource) }
@@ -82,6 +120,14 @@ enum HomeSections {
                        memoryBytes: stops.reduce(Int64(0)) { $0 + $1.memoryBytes }, live: false, kind: .session(s.folder))
     }
 
+    /// Under Running now, beside the session's Idle row: nothing running may drop off Home.
+    private static func leftOutRow(_ s: Session) -> HomeRow {
+        let rs = leftOut(s)
+        return HomeRow(id: "kept:" + s.folder, title: s.project, detail: "\(s.agent.rawValue) session ended · stays running",
+                       symbol: s.agent.symbol, chips: chips(rs), memoryBytes: rs.reduce(Int64(0)) { $0 + $1.memoryBytes },
+                       live: false, kind: .session(s.folder))
+    }
+
     private static func looseRow(_ r: Resource) -> HomeRow {
         // The port is on its own chip.
         let name: String = r.ports.first.map { r.title.replacingOccurrences(of: " :\($0)", with: "") } ?? r.title
@@ -93,7 +139,7 @@ enum HomeSections {
 
     private static func simulatorRow(_ d: Device, _ r: Resource) -> HomeRow {
         let booted: String = d.bootedAt.map { "Booted \(Fmt.ago($0))" } ?? "Booted"
-        return HomeRow(id: "device:" + d.udid, title: d.name, detail: booted + ", no session is using it", symbol: r.kind.symbol,
+        return HomeRow(id: "device:" + d.udid, title: d.name, detail: booted + ", not tied to a session", symbol: r.kind.symbol,
                        chips: d.runtime.isEmpty ? [] : [d.runtime], memoryBytes: r.memoryBytes, live: false, kind: .device(d))
     }
 
