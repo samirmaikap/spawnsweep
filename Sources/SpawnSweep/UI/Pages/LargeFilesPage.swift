@@ -144,7 +144,7 @@ struct LargeFileCard: View {
     var body: some View {
         HStack(spacing: 12) {
             Button(action: toggle) { facts }
-                .buttonStyle(.plain)
+                .buttonStyle(.bare)
                 .accessibilityLabel(selected ? "Deselect \(file.name)" : "Select \(file.name)")
                 .accessibilityValue([Fmt.bytes(file.bytes), file.folder, file.insight].filter { !$0.isEmpty }.joined(separator: ", "))
                 .accessibilityAddTraits(selected ? .isSelected : [])

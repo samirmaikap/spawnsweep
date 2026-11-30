@@ -90,7 +90,7 @@ struct SidebarProCard: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.lilacText.opacity(selected ? 0.5 : 0.2)))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .padding(.horizontal, 12)
             .accessibilityLabel("SpawnSweep Pro")
         }
@@ -173,7 +173,7 @@ struct ProPage: View {
             .clay(radius: 18)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
     }
 
     private struct Feature: Identifiable {

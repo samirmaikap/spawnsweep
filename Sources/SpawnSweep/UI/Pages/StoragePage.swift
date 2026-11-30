@@ -155,7 +155,7 @@ struct StoragePage: View {
                 ResourceRow(symbol: "folder", title: r.name, subtitle: repoDetail(r, unsized: unsized),
                             value: unsized == r.worktrees.count ? "Measuring…" : Fmt.bytes(r.totalBytes))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .accessibilityHint("Opens the repository")
             Button("Review") { model.openRepo(r.path) }.buttonStyle(.quiet)
                 .accessibilityLabel("Review \(r.name), \(r.worktrees.count) worktrees")

@@ -31,13 +31,17 @@ struct RootView: View {
                 }
             }
             .background(Canvas())   // behind the sidebar too, so its glass has the glows to pick up
-            .allowsHitTesting(model.dialog == nil && !model.paletteOpen)
+            .allowsHitTesting(!isCovered)
+            // That stops only the pointer; disabling keeps the keyboard off the page and sidebar too. All three are
+            // always applied. `behindDialog` stops the buttons from looking disabled.
+            .disabled(isCovered)
+            .environment(\.behindDialog, isCovered)
 
             // The page is only dimmed, by a layer that exists while something is open. A modifier that comes and goes
             // on the page itself would rebuild it, losing its scroll position and state.
             if model.dialog != nil {
                 Color.black.opacity(0.22).ignoresSafeArea()
-                    .onTapGesture { if case .running = model.dialog?.phase {} else { model.dismissDialog() } }
+                    .onTapGesture { dismissUnlessRunning() }
                 DialogView()
                     .transition(.scale(scale: 0.97).combined(with: .opacity))
             }
@@ -55,7 +59,7 @@ struct RootView: View {
         .frame(minWidth: 1040, minHeight: 720)
         .onKeyPress(.escape) {
             if model.paletteOpen { model.paletteOpen = false; return .handled }
-            if model.dialog != nil { model.dismissDialog(); return .handled }
+            if model.dialog != nil { dismissUnlessRunning(); return .handled }
             return .ignored
         }
         .background(
@@ -63,6 +67,14 @@ struct RootView: View {
                 .keyboardShortcut("k", modifiers: .command)
                 .opacity(0)
         )
+    }
+
+    /// A dialog or the command palette is up, over the page and sidebar.
+    private var isCovered: Bool { model.dialog != nil || model.paletteOpen }
+
+    /// A backdrop click or Escape leaves a running action on screen, so its result is seen.
+    private func dismissUnlessRunning() {
+        if case .running = model.dialog?.phase {} else { model.dismissDialog() }
     }
 
     @ViewBuilder private var page: some View {
@@ -99,7 +111,7 @@ struct PaletteHint: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .clay(radius: 12, glass: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .help("Find a project, port, or session")
     }
 }
@@ -201,7 +213,7 @@ struct SidebarItem: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.12), value: hover)
         .accessibilityLabel(page.title)

@@ -200,7 +200,7 @@ struct SpaceLensPage: View {
                                 Text(Self.title(path)).font(.system(size: 12, weight: last ? .semibold : .medium))
                                     .foregroundStyle(last ? Theme.text : Theme.secondary).lineLimit(1)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.bare)
                             .id(i)
                         }
                     }
@@ -221,7 +221,7 @@ struct SpaceLensPage: View {
                 .background(Theme.tint, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!enabled)
+        .buttonStyle(.bare).disabled(!enabled)
         .accessibilityLabel(says)
     }
 
@@ -249,7 +249,7 @@ struct SpaceLensPage: View {
                     .foregroundStyle(canOpen ? Theme.secondary : .clear).frame(width: 18, height: 24)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!canOpen)
+            .buttonStyle(.bare).disabled(!canOpen)
             .accessibilityLabel("Open \(n.name)")
             .accessibilityHidden(!canOpen)
         }
@@ -277,7 +277,7 @@ struct SpaceLensPage: View {
             Button { lens.toggle(n) } label: {
                 CheckBox(on: isChecked).frame(width: 22, height: 24).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .accessibilityLabel(isChecked ? "Untick \(n.name)" : "Tick \(n.name) for removal")
         }
     }

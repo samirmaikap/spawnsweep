@@ -164,8 +164,16 @@ private let forceReduceTransparency = ProcessInfo.processInfo.environment["SPAWN
 #endif
 
 private struct InsideGlassKey: EnvironmentKey { static let defaultValue = false }
+private struct BehindDialogKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
+    /// True on the page and sidebar while a dialog or the palette is up. They are disabled then, to keep the keyboard
+    /// off them, but shouldn't look it: the dim already says so.
+    var behindDialog: Bool {
+        get { self[BehindDialogKey.self] }
+        set { self[BehindDialogKey.self] = newValue }
+    }
+
     /// True inside a clay card or the menu bar popover. Whatever is drawn there stays solid: never glass inside glass.
     var insideGlass: Bool {
         get { self[InsideGlassKey.self] }
@@ -645,6 +653,34 @@ private struct CapsuleIconLabelStyle: LabelStyle {
     }
 }
 
+/// Hands a button the enabled state to draw. Behind a dialog that is how it looked before the dialog opened, so only
+/// a button disabled for its own reason looks disabled.
+private struct EnabledLook<Content: View>: View {
+    @ViewBuilder let content: (_ enabled: Bool) -> Content
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.behindDialog) private var behindDialog
+    @State private var before = true
+
+    var body: some View {
+        content(behindDialog ? before : isEnabled)
+            .onChange(of: [isEnabled, behindDialog], initial: true) { if !behindDialog { before = isEnabled } }
+    }
+}
+
+/// `.plain` for the page and sidebar. The system's `.plain` fades its label whenever it's disabled, which would wash
+/// them out behind a dialog.
+struct BareButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        EnabledLook { enabled in
+            configuration.label.opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
+        }
+    }
+}
+
+extension ButtonStyle where Self == BareButtonStyle {
+    static var bare: BareButtonStyle { BareButtonStyle() }
+}
+
 /// What every button capsule shares: type, padding, and the pressed and disabled states. It's a view rather than
 /// part of each style, so it reads the environment even when a dialog wraps its style in `AnyButtonStyle`.
 private struct CapsuleLabel<Fill: View>: View {
@@ -654,20 +690,21 @@ private struct CapsuleLabel<Fill: View>: View {
     var large = false
     var disabledOpacity = 0.5
     @ViewBuilder let fill: (_ enabled: Bool) -> Fill
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        configuration.label
-            .labelStyle(CapsuleIconLabelStyle(large: large))
-            .font(.system(size: large ? 15 : 12.5, weight: weight))
-            .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // squeezed, it would wrap into a round blob
-            .foregroundStyle(ink)
-            .padding(.horizontal, large ? 20 : 12).padding(.vertical, large ? 11 : 6)
-            .background { fill(enabled) }
-            .contentShape(Capsule())
-            .opacity(enabled ? 1 : disabledOpacity)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        EnabledLook { enabled in
+            configuration.label
+                .labelStyle(CapsuleIconLabelStyle(large: large))
+                .font(.system(size: large ? 15 : 12.5, weight: weight))
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // squeezed, it would wrap into a round blob
+                .foregroundStyle(ink)
+                .padding(.horizontal, large ? 20 : 12).padding(.vertical, large ? 11 : 6)
+                .background { fill(enabled) }
+                .contentShape(Capsule())
+                .opacity(enabled ? 1 : disabledOpacity)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        }
     }
 }
 
@@ -766,7 +803,7 @@ struct BackLink: View {
             .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.linkText)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .keyboardShortcut("[", modifiers: .command)
         .accessibilityLabel("Back to \(title)")
     }
@@ -781,7 +818,7 @@ struct NavLink: View {
             HStack(spacing: 6) { Text(title); Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.linkText)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
     }
 }
 
@@ -879,7 +916,7 @@ struct ChipTabs<T: Hashable>: View {
                 .background(fill, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -911,7 +948,7 @@ struct ClayPicker<T: Hashable>: View {
             .background { QuietCapsule(pressed: false) }
             .contentShape(Capsule())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden)
         .fixedSize(horizontal: !fullWidth, vertical: true)
         .accessibilityLabel(title)
         .accessibilityValue(current)
