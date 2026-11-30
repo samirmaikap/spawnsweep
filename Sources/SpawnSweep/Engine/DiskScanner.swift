@@ -417,5 +417,19 @@ enum DiskScanner {
             let owner = Agent.allCases.first { a.name.hasPrefix($0.rawValue) }
             assert(owner?.tool.dataFolders.contains { h + "/" + $0.path == a.path } == true, "\(a.name) would show another tool's icon")
         }
+
+        // A saved chat may point at any agent app's worktree, so Autopilot leaves them all.
+        do {
+            func wt(_ p: String, _ s: WorktreeStatus) -> Worktree { var w = Worktree(path: p, repoPath: "/r", repoName: "r", head: ""); w.status = s; return w }
+            assert(wt("/w/app/.claude/worktrees/feat", .merged).appMadeBy == .claude)
+            assert(wt(Shell.home + "/.codex/worktrees/ab12/app", .merged).appMadeBy == .codex)
+            assert(wt(Shell.home + "/conductor/workspaces/app/feat", .merged).appMadeBy == .conductor)
+            assert(wt("/w/app-feature", .merged).appMadeBy == nil)
+            assert(!wt(Shell.home + "/.codex/worktrees/ab12/app", .merged).autopilotMayRecycle, "Autopilot would recycle a Codex app worktree")
+            assert(wt("/w/app-feature", .merged).autopilotMayRecycle)
+            assert(Actions.canRecycle(wt("/w/app/.claude/worktrees/feat", .pushedNotMerged))?.contains("Claude") == true)
+            // Claude's unmerged refusal also holds for a Claude worktree inside another app's.
+            assert(wt(Shell.home + "/conductor/workspaces/app/feat/.claude/worktrees/x", .merged).appMadeBy == .claude)
+        }
     }
 }

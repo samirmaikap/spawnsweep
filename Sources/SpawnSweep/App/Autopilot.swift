@@ -54,8 +54,8 @@ extension AppModel {
             }
         case .recycleMerged(let days):
             return disk.worktrees.compactMap { w in
-                // A Claude app worktree may belong to a saved chat; only a person decides that (Run now shows a warning).
-            guard w.status == .merged, Actions.canRecycle(w) == nil, force || !w.mayBeClaudeManaged, let used = w.lastUsed,
+                // An agent app's worktree may belong to a saved chat, so only a person's Run now (force) lists it.
+                guard w.status == .merged, Actions.canRecycle(w) == nil, force || w.autopilotMayRecycle, let used = w.lastUsed,
                       now.timeIntervalSince(used) > Double(days) * 86400 else { return nil }
                 let name = "\(w.repoName) / \(w.branch ?? "detached")"
                 return RuleMatch(id: p + w.path, label: name, detail: w.sizeBytes.map(Fmt.bytes) ?? "",

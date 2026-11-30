@@ -236,8 +236,12 @@ struct Worktree: Identifiable, Hashable, Codable {
     var envFiles: [String] = []
     var defaultBranch: String?
 
-    /// Worktrees made by the Claude app may belong to a saved session; we slim them but never remove them.
-    var mayBeClaudeManaged: Bool { path.contains("/.claude/worktrees/") }
+    /// The agent app that made this worktree, going by its path. A saved chat in that app may still point here.
+    var appMadeBy: Agent? {
+        AgentCatalog.tools.first { $0.tool.appMadeWorktrees && $0.tool.worktreeMarker.map(path.contains) == true }
+    }
+    /// Autopilot never recycles an agent app's worktree; only a person decides that.
+    var autopilotMayRecycle: Bool { status == .merged && appMadeBy == nil }
 }
 
 struct RepoGroup: Identifiable, Hashable, Codable {
