@@ -8,7 +8,7 @@ enum Integrations {
     static var executablePath: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
 
     static var hookCommand: String { "\(Shell.quote(executablePath)) --session-end" }
-    static var mcpCommand: String { "claude mcp add --scope user spawnsweep -- \(Shell.quote(executablePath)) --mcp" }
+    static var mcpCommand: String { mcpCommandText(for: .claudeCode) }
 
     /// What gets merged into ~/.claude/settings.json.
     static var hookSnippet: String {
@@ -29,20 +29,14 @@ enum Integrations {
         case .claudeCode:
             if claudeHookInstalled() { return .connected("Session-end hook installed") }
             return fm.fileExists(atPath: home + "/.claude") ? .available("Session-end hook available") : .notFound
-        case .codex:
-            return (fm.fileExists(atPath: home + "/.codex") || Shell.which("codex") != nil)
-                ? .connected("Session tracking enabled") : .notFound
+        case .codex, .gemini, .aider:
+            return isInstalled(agent) ? .connected("Session tracking enabled") : .notFound
         case .cursor:
-            return (fm.fileExists(atPath: "/Applications/Cursor.app") || fm.fileExists(atPath: home + "/.cursor"))
-                ? .available("Workspace tracking available") : .notFound
+            return isInstalled(agent) ? .available("Workspace tracking available") : .notFound
         case .claudeApp:
-            return fm.fileExists(atPath: "/Applications/Claude.app")
-                ? .connected("Merged worktrees can be recycled here") : .notFound
-        case .gemini, .aider:
-            return (Shell.which("gemini") != nil || Shell.which("aider") != nil)
-                ? .connected("Session tracking enabled") : .available("Connect local agent sessions")
+            return isInstalled(agent) ? .connected("Merged worktrees can be recycled here") : .notFound
         default:
-            return .notFound
+            return isInstalled(agent) ? .available("Sessions and servers are tracked") : .notFound
         }
     }
 
@@ -125,8 +119,7 @@ enum Integrations {
     static let paneMarketplace = "samirmaikap/spawnsweep"
     /// Claude Code or the Claude app is on this Mac, so offering the pane makes sense.
     static var claudeOnThisMac: Bool {
-        let fm = FileManager.default
-        return fm.fileExists(atPath: home + "/.claude") || fm.fileExists(atPath: "/Applications/Claude.app")
+        FileManager.default.fileExists(atPath: home + "/.claude") || appPath(Agent.claudeApp.tool) != nil
     }
     static let panePlugin = "spawnsweep@spawnsweep"
     static var paneCommands: String {
@@ -150,5 +143,41 @@ enum Integrations {
         let added = Shell.run("claude", ["plugin", "marketplace", "add", paneMarketplace], timeout: 120)
         guard added.ok else { return added }
         return Shell.run("claude", ["plugin", "install", panePlugin, "--scope", "user"], timeout: 120)
+    }
+
+    // MARK: - Installed tools
+
+    /// Where the tool's app is: /Applications, or the home folder's own Applications.
+    static func appPath(_ t: AgentTool, home: String = Shell.home,
+                        exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> String? {
+        t.appBundles.flatMap { ["/Applications/\($0)", "\(home)/Applications/\($0)"] }.first(where: exists)
+    }
+
+    /// One sign is enough: the tool's app, one of its commands, or one of its folders under home.
+    static func installed(_ t: AgentTool, home: String, exists: (String) -> Bool, which: (String) -> String?) -> Bool {
+        appPath(t, home: home, exists: exists) != nil
+            || t.commands.contains { which($0) != nil }
+            || t.homeFolders.contains { exists(home + "/" + $0) }
+    }
+
+    private static func isInstalled(_ a: Agent) -> Bool {
+        installed(a.tool, home: home, exists: { FileManager.default.fileExists(atPath: $0) }, which: Shell.which)
+    }
+
+    /// The AI tools on this Mac, in catalog order. `.claude` has nothing to detect, so it's never listed.
+    /// Reads no main-actor state: safe to call off the main thread.
+    static func installedTools() -> [Agent] { AgentCatalog.tools.filter(isInstalled) }
+
+    /// The terminal command that adds SpawnSweep's MCP server to the tool or, for a tool with none, the command
+    /// that runs the server, to paste into its MCP settings. Only ever shown: another tool's files are never written.
+    static func mcpCommandText(for a: Agent, exe: String = executablePath) -> String {
+        guard let template = a.tool.mcpCommand else { return "\(Shell.quote(exe)) --mcp" }
+        let server: [String: Any] = ["name": "spawnsweep", "command": exe, "args": ["--mcp"]]
+        let data = try! JSONSerialization.data(withJSONObject: server, options: [.sortedKeys, .withoutEscapingSlashes])
+        let json = Shell.quote(String(decoding: data, as: UTF8.self))
+        // Split at {exe} before filling {json}, so nothing in the path is ever read as a placeholder.
+        return template.components(separatedBy: "{exe}")
+            .map { $0.replacingOccurrences(of: "{json}", with: json) }
+            .joined(separator: Shell.quote(exe))
     }
 }

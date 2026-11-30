@@ -323,6 +323,33 @@ extension CLI {
         let left = Integrations.withoutOurHook(groups)
         assert(left.count == 1 && ((left[0]["hooks"] as? [[String: Any]])?.first?["command"] as? String) == "/usr/local/bin/notify --done",
                "another tool's hook was removed")
+        // Installed tools: one app, command or home folder is enough, and Antigravity's ~/.gemini isn't Gemini CLI.
+        let toolHome = "/Users/t"
+        func on(_ paths: Set<String>) -> [Agent] {
+            AgentCatalog.tools.filter { $0 != .claude && Integrations.installed($0.tool, home: toolHome, exists: { paths.contains($0) }, which: { _ in nil }) }
+        }
+        assert(on(["/Users/t/.gemini/antigravity"]) == [.antigravity], "Antigravity's folder made Gemini CLI look installed")
+        assert(on(["/Users/t/Applications/Visual Studio Code.app"]) == [.vscode])
+        assert(on(["/Applications/Claude.app"]) == [.claudeApp])
+        assert(on([]).isEmpty)
+        assert(Integrations.installed(Agent.aider.tool, home: toolHome, exists: { _ in false }, which: { $0 == "aider" ? "/bin/aider" : nil }),
+               "a command on PATH didn't count")
+        assert(!Integrations.installed(Agent.claude.tool, home: toolHome, exists: { _ in true }, which: { $0 }), "Claude worktrees read as a tool")
+        assert(Integrations.appPath(Agent.cursor.tool, home: toolHome, exists: { $0.hasPrefix(toolHome) }) == "/Users/t/Applications/Cursor.app",
+               "an app in ~/Applications can't be opened")
+        assert(ConnectionsPage.listed(installed: []) == [.claudeCode, .claudeApp, .codex, .cursor, .gemini])
+        assert(ConnectionsPage.listed(installed: [.vscode, .aider]) == [.claudeCode, .claudeApp, .codex, .cursor, .vscode, .gemini, .aider])
+        assert(Integrations.mcpCommandText(for: .aider).hasSuffix(" --mcp"))
+        assert(Integrations.mcpCommand == "claude mcp add --scope user spawnsweep -- \(Shell.quote(Integrations.executablePath)) --mcp")
+        // VS Code takes the server as one JSON argument: it has to come out of a real shell intact, whatever the path holds.
+        for exe in [Integrations.executablePath, #"/Users/t/Sam's "Apps" $HOME `x` \n {exe} {json}/SpawnSweep"#] {
+            let command = Integrations.mcpCommandText(for: .vscode, exe: exe), start = "code --add-mcp "
+            assert(command.hasPrefix(start))
+            let printed = Shell.run("/bin/sh", ["-c", "printf %s " + command.dropFirst(start.count)]).out
+            let server = (try? JSONSerialization.jsonObject(with: Data(printed.utf8))) as? [String: Any]
+            assert(server?["command"] as? String == exe && server?["name"] as? String == "spawnsweep" && server?["args"] as? [String] == ["--mcp"],
+                   "VS Code's server definition didn't survive the shell")
+        }
         // Licensing: weekly re-check, two weeks of offline grace, and how Dodo's answers are read.
         let day: TimeInterval = 86400, now = Date()
         func rec(validated: Double, checked: Double) -> License.Record {

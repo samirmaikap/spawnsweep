@@ -7,17 +7,16 @@ struct ConnectionsPage: View {
     /// The pane switch's new value while the claude command runs.
     @State private var panePending: Bool?
 
-    private static let agents: [(agent: Agent, name: String, symbol: String)] = [
-        (.claudeCode, "Claude Code", "terminal"),
-        (.codex, "Codex", "terminal"),
-        (.cursor, "Cursor", "cursorarrow"),
-        (.claudeApp, "Claude app", "bubble.left"),
-        (.gemini, "Gemini & Aider", "terminal")
-    ]
+    /// The tools with a tile, in catalog order: every installed one, plus five whose setup help stays
+    /// reachable when they aren't.
+    static func listed(installed: [Agent]) -> [Agent] {
+        AgentCatalog.tools.filter { [.claudeCode, .claudeApp, .codex, .cursor, .gemini].contains($0) || installed.contains($0) }
+    }
 
     var body: some View {
         let _ = model.dialog?.id   // re-read statuses when a setup dialog opens or closes
-        let statuses = Self.agents.map { Integrations.status(of: $0.agent) }
+        let agents = Self.listed(installed: Integrations.installedTools())
+        let statuses = agents.map { Integrations.status(of: $0) }
         let mcpOn = Integrations.mcpConfigured()
         let paneOn = panePending ?? Integrations.panePluginEnabled()
 
@@ -26,8 +25,8 @@ struct ConnectionsPage: View {
 
             Panel(title: "Agent connections") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    ForEach(Array(Self.agents.enumerated()), id: \.offset) { i, a in
-                        tile(a.agent, a.name, a.symbol, statuses[i])
+                    ForEach(Array(zip(agents, statuses)), id: \.0) { agent, status in
+                        tile(agent, status)
                     }
                 }
             }
@@ -85,7 +84,8 @@ struct ConnectionsPage: View {
         }
     }
 
-    private func tile(_ agent: Agent, _ name: String, _ symbol: String, _ status: Integrations.Status) -> some View {
+    private func tile(_ agent: Agent, _ status: Integrations.Status) -> some View {
+        let name = agent.rawValue
         let detail: String
         let connected: Bool
         switch status {
@@ -95,7 +95,7 @@ struct ConnectionsPage: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                IconTile(symbol: symbol, size: 52)
+                IconTile(symbol: agent.symbol, size: 52)
                 Spacer(minLength: 10)
                 if connected { Badge(text: "Connected", style: .success) }
                 else if status == .notFound { Badge(text: "Not found") }
@@ -104,7 +104,7 @@ struct ConnectionsPage: View {
             Text(detail).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 5)
             Spacer(minLength: 14)
-            Button(connected ? "Configure" : status == .notFound ? "Details" : "Connect") { open(agent, name, status) }
+            Button(connected ? "Configure" : status == .notFound ? "Details" : "Connect") { open(agent, status) }
                 .buttonStyle(.quiet)
                 .accessibilityLabel("\(connected ? "Configure" : "Connect") \(name)")
         }
@@ -115,11 +115,11 @@ struct ConnectionsPage: View {
 
     // MARK: - Dialogs
 
-    private func open(_ agent: Agent, _ name: String, _ status: Integrations.Status) {
+    private func open(_ agent: Agent, _ status: Integrations.Status) {
         switch agent {
         case .claudeCode: claudeCode(status)
-        case .claudeApp: claudeApp(status)
-        default: observed(agent, name, status)
+        case .claudeApp: claudeApp()
+        default: observed(agent, status)
         }
     }
 
@@ -161,37 +161,37 @@ struct ConnectionsPage: View {
         model.present(spec)
     }
 
-    private func claudeApp(_ status: Integrations.Status) {
+    private func claudeApp() {
         let model = model
+        let app = Integrations.appPath(Agent.claudeApp.tool)
         var spec = DialogSpec(icon: "bubble.left", title: "Claude app worktrees.",
-                              subtitle: status == .notFound ? "The Claude app isn't in /Applications." : "Managed by the Claude app.",
+                              subtitle: app == nil ? "The Claude app isn't in /Applications or ~/Applications." : "Managed by the Claude app.",
                               notes: ["SpawnSweep shows the app's worktrees in Storage. Any of them can be slimmed. Once a worktree's work is merged and nothing is running in it, it can also go to the recycle bin, where it can be restored. Unmerged ones stay put; remove those from Claude › Settings › Storage."],
                               confirmTitle: "OK")
-        if status != .notFound {
+        if let app {
             spec.confirmTitle = "Open Claude"
             spec.action = DialogSpec.followUp {
-                NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Claude.app"))
+                NSWorkspace.shared.open(URL(fileURLWithPath: app))
                 model.dismissDialog()
             }
         }
         model.present(spec)
     }
 
-    private func observed(_ agent: Agent, _ name: String, _ status: Integrations.Status) {
-        var notes = ["Nothing is installed and \(name) settings stay as they are. There's no session-end hook for \(name) yet, so leftovers are put away from Sessions or by Autopilot."]
-        switch agent {
-        case .codex: notes.insert("Worktrees in ~/.codex/worktrees appear in Storage.", at: 0)
-        case .cursor: notes.insert("Worktrees in ~/.cursor/worktrees appear in Storage. Cursor's agent is tracked while cursor-agent runs.", at: 0)
-        default: break
+    private func observed(_ agent: Agent, _ status: Integrations.Status) {
+        let name = agent.rawValue
+        var notes = ["Sessions and servers started from \(name) appear on Sessions."]
+        if let folder = agent.tool.worktreeHome {
+            notes.append("Worktrees in ~/\(folder) appear in Storage."
+                         + (agent == .cursor ? " Cursor's agent is tracked while cursor-agent runs." : ""))
         }
         let subtitle: String
         switch status {
         case .connected(let s), .available(let s): subtitle = s + "."
         case .notFound: subtitle = "\(name) isn't installed on this Mac."
         }
-        model.present(DialogSpec(icon: "terminal", title: "\(name) sessions.", subtitle: subtitle,
-                                 notes: notes, confirmTitle: "Done",
-                                 custom: AnyView(Explainer(text: "SpawnSweep finds \(name) by scanning running processes. For each session it sees the folder it works in and what it started: dev servers, watchers, headless browsers, simulators and Docker stacks."))))
+        model.present(DialogSpec(icon: agent.symbol, title: "\(name) sessions.", subtitle: subtitle,
+                                 notes: notes, confirmTitle: "Done", custom: AnyView(ObservedSetup(agent: agent))))
     }
 
     private func configureMCP(added: Bool) {
@@ -231,6 +231,22 @@ private struct Explainer: View {
     let text: String
     var body: some View {
         Text(text).font(.system(size: 14)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// For a tool with no setup of its own: how SpawnSweep sees it, and the MCP command to copy.
+private struct ObservedSetup: View {
+    let agent: Agent
+
+    var body: some View {
+        let name = agent.rawValue
+        VStack(alignment: .leading, spacing: 12) {
+            Explainer(text: "SpawnSweep finds \(name) by scanning running processes. For each session it sees the folder it works in and what it started: dev servers, watchers, headless browsers, simulators and Docker stacks.")
+            Explainer(text: agent.tool.mcpCommand != nil
+                ? "SpawnSweep doesn't change \(name) settings itself. To add SpawnSweep's MCP server to \(name), run this in a terminal:"
+                : "SpawnSweep doesn't change \(name) settings. This command runs SpawnSweep's MCP server: if \(name) takes MCP servers, paste it into its MCP settings.")
+            CommandBox(text: Integrations.mcpCommandText(for: agent))
+        }
     }
 }
 
