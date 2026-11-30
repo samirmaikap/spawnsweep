@@ -262,7 +262,10 @@ final class AppModel {
             DiskScanner.scan(prefs: prefs, busyFolders: busy) { snap in
                 Task { @MainActor in self.applyDisk(snap) }
             }
-            await MainActor.run { self.diskScanning = false }
+            await MainActor.run {
+                self.diskScanning = false
+                self.system.refreshNow()   // the storage bar is up to date when the scan is
+            }
         }
     }
 
