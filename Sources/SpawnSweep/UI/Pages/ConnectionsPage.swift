@@ -244,7 +244,7 @@ private struct ObservedSetup: View {
             Explainer(text: "SpawnSweep finds \(name) by scanning running processes. For each session it sees the folder it works in and what it started: dev servers, watchers, headless browsers, simulators and Docker stacks.")
             Explainer(text: agent.tool.mcpCommand != nil
                 ? "SpawnSweep doesn't change \(name) settings itself. To add SpawnSweep's MCP server to \(name), run this in a terminal:"
-                : "SpawnSweep doesn't change \(name) settings. This command runs SpawnSweep's MCP server: if \(name) takes MCP servers, paste it into its MCP settings.")
+                : "SpawnSweep doesn't change \(name) settings. If \(name) takes MCP servers, add one in its MCP settings: the command is the quoted path below, without the quotes, and the argument is --mcp.")
             CommandBox(text: Integrations.mcpCommandText(for: agent))
         }
     }
