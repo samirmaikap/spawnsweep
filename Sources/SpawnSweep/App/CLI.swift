@@ -227,6 +227,15 @@ extension CLI {
         assert([Agent.claudeApp, .codex, .conductor].allSatisfy(Scanner.countsForSimulatorTiming))
         assert(Scanner.mayGetAppLink(Shell.home + "/code/app") && !Scanner.mayGetAppLink("/") && !Scanner.mayGetAppLink(Shell.home))
         assert(!Scanner.mayGetAppLink(Shell.home + "/Library/Application Support/Code"), "an app's own folder would become a session")
+        // A sweep's group rows stand for strongly linked resources only; a weak one is stopped by ticking its own row.
+        let swept = [ResourceKind.server, .watcher, .browser, .tunnel].flatMap { k in
+            [LinkStrength.strong, .weak].map { l in Resource(id: "\(l) \(k)", kind: k, title: "", detail: "", link: l) }
+        }
+        assert(AppModel.sweepPick(swept, chosen: ["server", "watcher", "tunnel"]) == swept.filter { $0.link == .strong },
+               "a group row selected a weak resource")
+        assert(AppModel.sweepPick(swept, chosen: ["weak server"]).map(\.id) == ["weak server"], "a weak resource's own row didn't select it")
+        assert(!Scanner.holdsSessionOpen(.vscode, hasStrongLink: true) && Scanner.holdsSessionOpen(.vscode, hasStrongLink: false)
+               && Scanner.holdsSessionOpen(.claudeApp, hasStrongLink: true), "an editor's server hid an agent's leftovers")
         // Space Lens scanning: each gathering moon starts hidden, arrives, and fades; the time tile reads sensibly.
         let s0 = GatherMoons.stage(0), sMid = GatherMoons.stage(0.55), sEnd = GatherMoons.stage(0.999)
         assert(s0.opacity == 0 && s0.travel == 0 && sMid.travel == 1 && sMid.opacity == 1 && sEnd.opacity < 0.01)
