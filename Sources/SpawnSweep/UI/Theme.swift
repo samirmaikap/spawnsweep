@@ -210,6 +210,7 @@ private struct GlassSurface<S: InsettableShape>: View {
                 shape.fill(fill).opacity(0.35).shadow(color: shadow, radius: shadowRadius, y: shadowY)
                 Color.clear.glassEffect(.regular.tint(tint), in: shape)
             }
+            .contentShape(shape)   // neither layer takes clicks, so without this they reach whatever is behind a card
         } else {
             frosted
         }
