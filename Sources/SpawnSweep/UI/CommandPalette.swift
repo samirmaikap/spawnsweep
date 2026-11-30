@@ -25,7 +25,7 @@ struct CommandPalette: View {
         for r in model.workspace.allResources where !r.ports.isEmpty {
             let owner = model.workspace.session(for: r)?.project ?? "not tied to a session"
             out.append(Hit(id: "p:\(r.id)", symbol: "point.3.connected.trianglepath.dotted", title: ":\(r.ports.map(String.init).joined(separator: ", :"))",
-                           detail: "\(r.title) · \(owner) · Free port") { model.go(.ports); model.reviewStop(r) })
+                           detail: "\(r.title) · \(owner) · Free port") { model.go(.home); model.reviewStop(r) })
         }
         for g in model.disk.repos {
             out.append(Hit(id: "r:\(g.path)", symbol: "arrow.triangle.branch", title: g.name,
@@ -35,7 +35,7 @@ struct CommandPalette: View {
             out.append(Hit(id: "g:\(p.rawValue)", symbol: p.symbol, title: p.title, detail: "Go to page") { model.go(p) })
         }
         out.append(Hit(id: "a:sweep", symbol: "moon", title: "End-of-day sweep", detail: "Review what finished sessions left running") {
-            model.go(.sessions); model.reviewSweep()
+            model.go(.home); model.reviewSweep()
         })
         guard !q.isEmpty else { return Array(out.prefix(9)) }
         return out.filter { ($0.title + " " + $0.detail).lowercased().contains(q) }.prefix(9).map { $0 }

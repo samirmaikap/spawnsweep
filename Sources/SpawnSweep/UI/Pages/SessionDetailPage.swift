@@ -14,17 +14,7 @@ struct SessionDetailPage: View {
         PageScroll {
             VStack(alignment: .leading, spacing: 18) {
                 Text("WORKSPACE OVERVIEW").font(.system(size: 11)).tracking(2.2).foregroundStyle(Theme.secondary)
-                Button { model.sessionDetail = nil } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
-                        Text("All sessions")
-                    }
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.secondary)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut("[", modifiers: .command)
+                BackLink(title: "Home") { model.go(.home) }
             }
             if let s = model.session(folder) {
                 content(s)

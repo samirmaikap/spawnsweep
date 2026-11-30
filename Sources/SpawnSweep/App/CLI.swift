@@ -347,8 +347,10 @@ extension CLI {
         }
         assert(DialogView.scrolls(rows(7, warned: 0)) && !DialogView.scrolls(rows(6, warned: 3)))
         assert(DialogView.scrolls(rows(4, warned: 4)), "warned rows would push Cancel and Run now off screen")
-        assert(SessionsPage.runningLine(total: 5, loose: 4) == "5 things running: 1 in active or pinned sessions, 4 not tied to an agent session.")
-        assert(SessionsPage.runningLine(total: 1, loose: 1) == "1 thing running: 1 not tied to an agent session.")
+        // The sidebar: Home stands where the three overview pages stood.
+        assert(Page.sections.map(\.0) == ["Overview", "Clean up", "Automate", "Trust"])
+        assert(Page.sections.flatMap(\.1) == [.home, .mac, .storage, .recycle, .autopilot, .connections, .safety, .activity])
+        assert(Page(rawValue: "sessions") == nil && Page(rawValue: "ports") == nil && Page(rawValue: "resources") == nil)
         // Every screen counts ports from one list: Docker stacks' ports included, each port once, sorted by first port.
         var ws = Workspace()
         ws.unattached = [Resource(id: "stack:db", kind: .stack, title: "db stack", detail: "", ports: [5431, 8080]),

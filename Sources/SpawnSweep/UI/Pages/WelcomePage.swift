@@ -54,7 +54,7 @@ struct WelcomePage: View {
 
             Button("Explore workspace") {
                 model.prefs.onboarded = true
-                model.go(.sessions)
+                model.go(.home)
                 model.refreshDisk()
             }
             .buttonStyle(.primaryLarge)

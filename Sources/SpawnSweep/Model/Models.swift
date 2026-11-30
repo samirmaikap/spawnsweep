@@ -478,7 +478,7 @@ struct Prefs: Codable {
     var notifyNewSessions = true
     var notifyNewSimulators = true
     var notifyNewWorktrees = true
-    /// The Sessions page's offer to add the SpawnSweep pane to Claude: gone once added, or after Not now.
+    /// Home's offer to add the SpawnSweep pane to Claude: gone once added, or after Not now.
     var claudePaneBannerDismissed = false
     var rules: [Rule] = [
         Rule(name: "Simulator bedtime", kind: .simulatorIdle(hours: 2)),

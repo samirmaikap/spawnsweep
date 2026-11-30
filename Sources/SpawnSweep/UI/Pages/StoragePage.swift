@@ -376,7 +376,7 @@ enum OrphanDerivedData {
     }
 }
 
-// MARK: - Shared storage pieces (also used by WorktreeDetailPage and ResourcesPage)
+// MARK: - Shared storage pieces (also used by MacOverviewPage and WorktreeDetailPage)
 
 /// Horizontal bar whose segments are drawn to scale against `total`.
 struct StorageBar: View {

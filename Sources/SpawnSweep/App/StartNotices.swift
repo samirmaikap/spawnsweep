@@ -72,18 +72,16 @@ extension AppModel {
         }
     }
 
-    /// Clicking a start notification: the session, the devices list, or the repo's worktrees.
+    /// Clicking a start notification: the session, the repo's worktrees, or Home.
     func openStart(_ target: String) {
         openMainWindow()
         if target.hasPrefix("session:"), session(String(target.dropFirst(8))) != nil {
             openSession(String(target.dropFirst(8)))
-        } else if target == "devices" {
-            go(.resources)
         } else if target.hasPrefix("repo:") || target == "storage" {
             refreshDisk()   // Storage only learns about a new worktree from the disk scan
             if target == "storage" { go(.storage) } else { openRepo(String(target.dropFirst(5))) }
         } else {
-            go(.sessions)   // a session shows there once it starts something
+            go(.home)   // booted devices ("devices"), and sessions, which show there once they start something
         }
     }
 }

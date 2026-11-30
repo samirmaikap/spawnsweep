@@ -49,7 +49,7 @@ Tighter tracking for large headings. Tabular numerals for values. Never shrink t
 
 ## 3. Layout and spacing
 
-4 pt scale: 4, 8, 12, 16, 24, 32, 48. Sidebar ~190–210. Content inset 28–32. Between sections 24–32. Panel padding 18–24. Resource rows 14–16 vertical padding. Icon–label gap 8–12. Align headings, panels, lists to one left edge; values and row actions consistently on the right. Two columns for comparable items (port cards); one column for settings, activity, detailed lists.
+4 pt scale: 4, 8, 12, 16, 24, 32, 48. Sidebar 248, floating 10 pt in from the window edges. Content inset 28–32. Between sections 24–32. Panel padding 18–24. Resource rows 14–16 vertical padding. Icon–label gap 8–12. Align headings, panels, lists to one left edge; values and row actions consistently on the right. Two columns for comparable items; one column for settings, activity, detailed lists.
 
 ## 4. Glass and surfaces
 
@@ -59,15 +59,22 @@ Radius: dialog 28, cleanup summary 30, content panel 26, tiles 20–22, inputs 1
 
 ## 5. The moon motif
 
-Sculpted warm apricot moon, prominent in the session overview, smaller in onboarding and menu bar companion. Decorative only — never a gauge or score.
+Sculpted warm apricot moon, prominent on Home, smaller in onboarding and menu bar companion. Decorative only — never a gauge or score.
 
 ## 6. Navigation and page patterns
 
-Sidebar order: Sessions, Ports board, Resources, Storage, Recycle bin, Autopilot, Connections, Safety, Activity, Settings. Onboarding reachable from setup/settings.
+The sidebar is a floating glass panel. Top to bottom:
 
-- Sessions: lead with the cleanup opportunity; owner, project, branch, state, remaining resources, memory, review action.
-- Ports board: port number easy to scan; project, service, branch, uptime, session state.
-- Resources: devices, Docker stacks, browsers/watchers separately; a stack is one unit.
+| Group | Pages |
+|---|---|
+| Overview | Home, This Mac |
+| Clean up | Storage, Recycle bin |
+| Automate | Autopilot, Connections |
+| Trust | Safety, Activity |
+
+Settings is pinned at the bottom. Sections scroll when the window is short. Item tiles are neutral; the selected item has an orange-tinted tile on a white plate. Counts: Home, sessions that need attention (orange tint); Recycle bin, items in it (neutral); Safety, open tunnels (solid rose). Onboarding reachable from setup/settings. ⌘K finds a project, port, session or page.
+
+- Home: what's running, and what's left over from finished work, in one place; owner, project, state, ports, memory, and the action to stop. A session opens its detail page. A Docker stack is one unit.
 - Storage: reclaimable separate from total; explain exactly what slimming preserves.
 - Recycle bin: branch, saved commit, removal date, time remaining, Restore.
 - Autopilot: trigger, scope, action, dry-run status visible; budgets in their own section.

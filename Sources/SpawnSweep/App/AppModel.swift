@@ -2,14 +2,12 @@ import SwiftUI
 import AppKit
 
 enum Page: String, CaseIterable, Identifiable {
-    case sessions, ports, resources, mac, junk, largeFiles, spaceLens, storage, recycle, autopilot, connections, safety, activity, settings, welcome, pro
+    case home, mac, junk, largeFiles, spaceLens, storage, recycle, autopilot, connections, safety, activity, settings, welcome, pro
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .sessions: return "Sessions"
-        case .ports: return "Ports board"
-        case .resources: return "Resources"
+        case .home: return "Home"
         case .mac: return "This Mac"
         case .junk: return "Junk"
         case .largeFiles: return "Large & old files"
@@ -36,9 +34,7 @@ enum Page: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .sessions: return "square.stack.3d.up"
-        case .ports: return "point.3.connected.trianglepath.dotted"
-        case .resources: return "cube.transparent"
+        case .home: return "house.fill"
         case .mac: return "laptopcomputer"
         case .junk: return "bubbles.and.sparkles"
         case .largeFiles: return "doc.text.magnifyingglass"
@@ -55,7 +51,8 @@ enum Page: String, CaseIterable, Identifiable {
         }
     }
 
-    static let sidebar: [Page] = [.sessions, .ports, .resources, .mac, .storage, .recycle, .autopilot, .connections, .safety, .activity, .settings]
+    /// Every page the sidebar lists, top to bottom.
+    static let sidebar: [Page] = sections.flatMap(\.1) + [.settings]
 }
 
 /// One checkable line in a preview dialog.
@@ -105,7 +102,7 @@ final class AppModel {
         #endif
     }
 
-    var page: Page = AppModel.debugPage ?? .sessions
+    var page: Page = AppModel.debugPage ?? .home
     var sessionDetail: String?          // session folder
     var repoDetail: String?             // repo path
     var worktreeFilter: WorktreeFilter = .all
@@ -158,7 +155,6 @@ final class AppModel {
 
     var attentionSessions: [Session] { workspace.sessions.filter(\.needsAttention) }
     var sweepResources: [Resource] { workspace.sessions.flatMap(\.sweepable) }
-    var memoryToFree: Int64 { sweepResources.reduce(0) { $0 + $1.memoryBytes } }
     var reclaimableDisk: Int64 { disk.slimBytes + disk.buildBytes }
     var protectedCount: Int { workspace.sessions.filter { $0.pinned || $0.state.isActive }.count }
 
@@ -316,7 +312,7 @@ final class AppModel {
         if Edition.hasPro, [.mac, .largeFiles, .pro].contains(p), stale(largeFiles.scannedAt), !largeFiles.scanning { largeFiles.scan() }
     }
 
-    func openSession(_ folder: String) { page = .sessions; sessionDetail = folder }
+    func openSession(_ folder: String) { page = .home; sessionDetail = folder }
     func openRepo(_ path: String) { page = .storage; repoDetail = path }
 
     func openMainWindow() {
