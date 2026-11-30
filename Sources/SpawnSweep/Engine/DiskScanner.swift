@@ -30,7 +30,7 @@ enum DiskScanner {
 
         // 1. Find repos and their worktrees (fast).
         var repoPaths = findRepos(prefs)
-        for agentDir in [home + "/.codex/worktrees", home + "/.cursor/worktrees"] {
+        for agentDir in agentWorktreeHomes(home: home) {
             for wt in subfolders(agentDir, depth: 2) {
                 let common = Shell.run("git", ["-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], timeout: 5).out
                     .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,7 +50,7 @@ enum DiskScanner {
             if let d = defaultBranch {
                 let checkedOut = Set(wts.compactMap(\.branch))
                 let merged = Shell.run("git", ["-C", repo, "branch", "--format=%(refname:short)", "--merged", d,
-                                               "--list", "claude/*", "codex/*", "cursor/*"], timeout: 10).out
+                                               "--list"] + agentBranchPatterns(), timeout: 10).out
                     .split(separator: "\n").map(String.init).filter { !checkedOut.contains($0) }
                 if !merged.isEmpty {
                     branches.append(AgentBranches(repoPath: repo, repoName: (repo as NSString).lastPathComponent, branches: merged))
@@ -109,6 +109,17 @@ enum DiskScanner {
     }
 
     // MARK: - Git
+
+    /// Where agent apps keep the worktrees they make. A repo found only through one of these is scanned too.
+    static func agentWorktreeHomes(home: String) -> [String] {
+        AgentCatalog.tools.compactMap { a in a.tool.worktreeHome.map { home + "/" + $0 } }
+    }
+
+    /// `git branch --list` patterns for the branches agents create. Must never be empty (the self-test pins the list):
+    /// with no pattern git lists every branch, and merged ones are offered for deletion.
+    static func agentBranchPatterns() -> [String] {
+        AgentCatalog.tools.flatMap(\.tool.branchPrefixes).map { $0 + "*" }
+    }
 
     /// Repos in the dev folders: the folder itself, directly inside, or one level deeper (e.g. ~/Sites/client/repo).
     /// Only reads directories, so the fast scan can call it too.
@@ -313,15 +324,18 @@ enum DiskScanner {
         }.sorted { $0.bytes > $1.bytes }
     }
 
+    /// One row per catalog data folder, named for its tool. A tool's later folders add their folder name.
+    static func aiAppCandidates(home: String) -> [(name: String, path: String, note: String)] {
+        AgentCatalog.tools.flatMap { a in
+            a.tool.dataFolders.enumerated().map { i, f in
+                (name: i == 0 ? a.rawValue : a.rawValue + " · " + (f.path as NSString).lastPathComponent,
+                 path: home + "/" + f.path, note: f.note)
+            }
+        }
+    }
+
     static func aiApps() -> [AppStorage] {
-        let candidates: [(String, String, String)] = [
-            ("Claude app", home + "/Library/Application Support/Claude", "Clean up worktrees and caches from Claude › Settings › Storage."),
-            ("Claude Code", home + "/.claude", "Conversation history, settings and project memory."),
-            ("Codex", home + "/.codex", "Sessions, worktrees and logs."),
-            ("Cursor", home + "/Library/Application Support/Cursor", "Editor state and caches."),
-            ("Cursor agent", home + "/.cursor", "Agent worktrees and extensions.")
-        ]
-        return candidates.compactMap { name, path, note in
+        aiAppCandidates(home: home).compactMap { name, path, note in
             guard FileManager.default.fileExists(atPath: path), let b = Shell.du(path, timeout: 300) else { return nil }
             return AppStorage(name: name, path: path, bytes: b, note: note)
         }.sorted { $0.bytes > $1.bytes }
@@ -388,5 +402,20 @@ enum DiskScanner {
             assert(wts.count == 1 && samePath(wts[0].path, wt), "worktrees(of: \(r)): \(wts.map(\.path))")
         }
         assert(isMainWorktree(base + "/link", repo: repo) && !isMainWorktree(wt, repo: repo), "isMainWorktree")
+
+        // What the scan looks for comes from the catalog.
+        let h = "/Users/t"
+        assert(agentWorktreeHomes(home: h) == ["/Users/t/.codex/worktrees", "/Users/t/.cursor/worktrees", "/Users/t/conductor/workspaces"])
+        assert(agentBranchPatterns() == ["claude/*", "codex/*", "cursor/*"])
+        let c = aiAppCandidates(home: h)
+        assert(c.contains { $0.path == "/Users/t/.gemini/antigravity" && $0.name == "Antigravity" })
+        assert(c.contains { $0.path == "/Users/t/Library/Application Support/Claude" && $0.note.contains("Claude › Settings › Storage") })
+        assert(Set(c.map(\.path)).count == c.count, "a folder listed twice")
+        // A tool's later folders carry their folder name, and every row name still starts with its own tool (the row icon).
+        assert(c.filter { $0.name.hasPrefix("Cursor") }.map(\.name) == ["Cursor", "Cursor · .cursor"])
+        for a in c {
+            let owner = Agent.allCases.first { a.name.hasPrefix($0.rawValue) }
+            assert(owner?.tool.dataFolders.contains { h + "/" + $0.path == a.path } == true, "\(a.name) would show another tool's icon")
+        }
     }
 }

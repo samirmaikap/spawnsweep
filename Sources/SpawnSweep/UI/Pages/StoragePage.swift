@@ -318,7 +318,7 @@ struct StoragePage: View {
                 if measuring { SkeletonRows(count: 2) }
                 else {
                     EmptyState(symbol: "sparkles", title: "No AI app storage found",
-                               message: "Storage for Claude, Codex, and Cursor appears here when they're installed.")
+                               message: "Storage for your AI coding tools appears here when they're installed.")
                 }
             } else {
                 RowList(items: apps) { a in
