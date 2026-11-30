@@ -170,7 +170,7 @@ enum Actions {
     }
 
     static func canRecycle(_ w: Worktree) -> String? {
-        if w.mayBeClaudeManaged && w.status != .merged && w.status != .inUse {
+        if w.appMadeBy == .claude && w.status != .merged && w.status != .inUse {
             return "This Claude worktree isn't merged yet. Slim it here, or remove it from Claude › Settings › Storage."
         }
         switch w.status {

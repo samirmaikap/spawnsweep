@@ -165,7 +165,7 @@ struct WorktreeCard: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     status(w)
                     if let agent = w.agent {
-                        Label(w.mayBeClaudeManaged ? "Claude" : agent.rawValue, systemImage: agent.symbol)
+                        Label(w.appMadeBy?.rawValue ?? agent.rawValue, systemImage: agent.symbol)
                             .font(.system(size: 11)).foregroundStyle(Theme.secondary)
                             .labelStyle(.titleAndIcon)
                     }
@@ -267,7 +267,7 @@ struct WorktreeCard: View {
         var parts: [String] = []
         if let used = w.lastUsed { parts.append("Used " + (Calendar.current.isDateInToday(used) ? "today" : Fmt.ago(used))) }
         if !w.envFiles.isEmpty { parts.append("\(w.envFiles.count) .env file\(w.envFiles.count == 1 ? "" : "s")") }
-        if w.mayBeClaudeManaged && w.status != .merged && w.status != .inUse { parts.append("slim until merged") }
+        if w.appMadeBy == .claude && w.status != .merged && w.status != .inUse { parts.append("slim until merged") }
         return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
 
@@ -275,7 +275,7 @@ struct WorktreeCard: View {
 
     /// Mirrors what Actions.pushAndRecycle accepts, so the button never leads to a guaranteed refusal.
     private func canPush(_ w: Worktree) -> Bool {
-        guard case .unpushed = w.status, !w.mayBeClaudeManaged, let b = w.branch else { return false }
+        guard case .unpushed = w.status, w.appMadeBy != .claude, let b = w.branch else { return false }
         let defaultName = w.defaultBranch?.split(separator: "/").last.map(String.init)
         return b != defaultName && !["main", "master"].contains(b)
     }

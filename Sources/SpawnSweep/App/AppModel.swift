@@ -490,8 +490,8 @@ final class AppModel {
         spec.activityTitle = "Moved \(w.repoName) / \(w.branch ?? "worktree") to the recycle bin"
         if let why = Actions.canRecycle(w) { spec.warning = why; spec.action = nil; spec.confirmTitle = "OK" }
         else {
-            if w.mayBeClaudeManaged {
-                spec.warning = "Claude made this worktree. If a saved Claude app session still points here, it won't find these files until you restore them. No Claude session is running in it right now."
+            if let tool = w.appMadeBy?.rawValue {
+                spec.warning = "\(tool) made this worktree. If a saved \(tool) chat still points here, it won't find these files until you restore it from the Recycle bin."
             }
             spec.action = { _ in Self.outcome(Actions.recycle(w), freed: w.sizeBytes) }
         }
@@ -508,7 +508,7 @@ final class AppModel {
                               notes: ["If the push or verification fails, the worktree stays exactly where it is."],
                               confirmTitle: "Push & remove")
         spec.activityTitle = "Pushed and removed \(w.repoName) / \(w.branch ?? "worktree")"
-        if w.mayBeClaudeManaged { spec.warning = Actions.canRecycle(w); spec.action = nil; spec.confirmTitle = "OK" }
+        if w.appMadeBy == .claude { spec.warning = Actions.canRecycle(w); spec.action = nil; spec.confirmTitle = "OK" }
         else { spec.action = { _ in Self.outcome(Actions.pushAndRecycle(w), freed: w.sizeBytes) } }
         present(spec)
     }
@@ -567,8 +567,8 @@ final class AppModel {
                               items: list.map { DialogItem(id: $0.path, label: "\($0.repoName) / \($0.branch ?? "detached")", detail: $0.sizeBytes.map(Fmt.bytes) ?? "") },
                               notes: ["Each worktree's ignored files that can't be rebuilt (.env, keys, local databases) are saved first, and its branch and commit stay in git. Restore any of them for \(prefs.retentionDays) days."],
                               confirmTitle: "Move to recycle bin")
-        if list.contains(where: \.mayBeClaudeManaged) {
-            spec.warning = "Some of these were made by Claude. A saved Claude app session that points to one won't find its files until you restore it. Any worktree with something running in it is skipped."
+        if list.contains(where: { $0.appMadeBy != nil }) {
+            spec.warning = "Some of these were made by an agent app. A saved chat that points to one won't find its files until you restore it."
         }
         spec.activityTitle = "Moved \(list.count) \(noun) to the recycle bin"
         spec.runningNote = "Saving ignored files and removing each worktree with git."
