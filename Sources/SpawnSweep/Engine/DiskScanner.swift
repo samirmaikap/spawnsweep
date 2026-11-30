@@ -436,5 +436,24 @@ enum DiskScanner {
             assert(wt("/w/app-feature", .merged).savedChatWarning == nil)
             assert(Actions.canRecycle(wt(Shell.home + "/.codex/worktrees/ab12/app", .pushedNotMerged)) == nil)
         }
+
+        // Push & Remove never pushes main, master or the default branch, whose name may hold a slash. There is no folder
+        // at this path, so nothing can be pushed: a branch that isn't refused by name stops at the status check.
+        do {
+            func answer(_ branch: String, _ defaultBranch: String?) -> String {
+                var w = Worktree(path: base + "/none", repoPath: base + "/none", repoName: "r", branch: branch, head: "")
+                w.defaultBranch = defaultBranch
+                guard case .failure(let why) = Actions.pushAndRecycle(w) else { return "" }
+                return why.description
+            }
+            let remote = "origin/release/v2"
+            let refused: [(String, String?)] = [
+                ("release/v2", remote), ("release/v2", "remotes/origin/release/v2"), ("release/v2", "refs/remotes/origin/release/v2"),
+                ("team/trunk", "team/trunk"), ("develop", "develop"), ("main", remote), ("master", remote), ("main", nil), ("master", nil)]
+            let allowed: [(String, String?)] = [("feature/x", remote), ("v2", remote), ("trunk", "team/trunk"), ("feature/x", nil)]
+            let wrong = refused.filter { answer($0.0, $0.1) != "SpawnSweep never pushes to \($0.0)." }
+                + allowed.filter { !answer($0.0, $0.1).hasPrefix("Couldn't read this worktree's git status") }
+            assert(wrong.isEmpty, "wrong push answer for (branch, default branch): \(wrong)")
+        }
     }
 }
