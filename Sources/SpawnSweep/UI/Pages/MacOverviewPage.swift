@@ -58,7 +58,8 @@ struct MacOverviewPage: View {
         let v = model.system.volume
         let junk = junkMeasuring ? 0 : model.junk.totalBytes
         let large = largeMeasuring ? 0 : model.largeFiles.staleBytes
-        let reclaim = (Edition.hasPro ? junk + large : 0) + (devMeasuring ? 0 : devLeftovers)
+        let dev = devMeasuring ? 0 : devLeftovers
+        let reclaim = junk + large + dev
         let known = v.total > 0
         return Gauge(title: "Storage", symbol: "internaldrive",
                      value: known ? "\(Fmt.bytes(v.free)) free" : "Measuring…",

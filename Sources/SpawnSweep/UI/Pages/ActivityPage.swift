@@ -19,7 +19,7 @@ struct ActivityPage: View {
         PageScroll {
             PageHeader(title: "Activity",
                        subtitle: "What SpawnSweep changed, previewed and restored, with the ways back. Kept for \(model.prefs.historyDays) days on this Mac.")
-            ChipTabs(selection: $filter, options: [(.all, "All Activity"), (.cleanups, "Cleanups"), (.dryRuns, "Dry Runs")])
+            ChipTabs(selection: $filter, options: [(.all, "All activity"), (.cleanups, "Cleanups"), (.dryRuns, "Dry runs")])
             if entries.isEmpty {
                 emptyState
             } else {

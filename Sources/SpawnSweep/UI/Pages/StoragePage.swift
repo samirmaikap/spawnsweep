@@ -41,7 +41,8 @@ struct StoragePage: View {
         var line = "Worktrees, build output and simulators your projects can rebuild."
         let bytes = model.disk.worktreeBytes, repos = model.disk.repos.count
         if bytes > 0 { line += " \(Fmt.bytes(bytes)) in worktrees across \(repos) repo\(repos == 1 ? "" : "s")." }
-        if let status = scanStatus { line += " " + status }
+        // The status wraps as a whole, never between "2h" and "0m".
+        if let status = scanStatus { line += " " + status.replacingOccurrences(of: " ", with: "\u{00a0}") }
         return line
     }
 

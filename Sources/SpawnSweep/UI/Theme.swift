@@ -739,7 +739,6 @@ extension ButtonStyle where Self == QuietButtonStyle {
 }
 extension ButtonStyle where Self == ActionButtonStyle {
     static var action: ActionButtonStyle { ActionButtonStyle() }
-    static var actionLarge: ActionButtonStyle { ActionButtonStyle(large: true) }
 }
 extension ButtonStyle where Self == DangerButtonStyle {
     static var danger: DangerButtonStyle { DangerButtonStyle() }
@@ -910,7 +909,7 @@ struct ClayPicker<T: Hashable>: View {
     }
 }
 
-/// "Show 3 more · 40 GB ⌄" / "Show fewer ⌃": a centered clay pill under a grid that's cut short.
+/// "Show 3 More · 40 GB ⌄" / "Show Fewer ⌃": a centered capsule under a list that's cut short.
 struct ShowMoreButton: View {
     let expanded: Bool
     let hiddenCount: Int
@@ -922,7 +921,7 @@ struct ShowMoreButton: View {
             Spacer()
             Button { withAnimation(.easeOut(duration: 0.2)) { toggle() } } label: {
                 HStack(spacing: 8) {
-                    Text(expanded ? "Show fewer" : "Show \(hiddenCount) more" + (detail.map { " · " + $0 } ?? ""))
+                    Text(expanded ? "Show Fewer" : "Show \(hiddenCount) More" + (detail.map { " · " + $0 } ?? ""))
                         .monospacedDigit()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold))
                 }

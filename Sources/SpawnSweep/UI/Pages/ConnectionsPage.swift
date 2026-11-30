@@ -21,7 +21,7 @@ struct ConnectionsPage: View {
         let paneOn = panePending ?? Integrations.panePluginEnabled()
 
         PageScroll {
-            PageHeader(title: "Connections", subtitle: "The AI coding tools SpawnSweep knows about on this Mac, and how to connect them.")
+            PageHeader(title: "Connections", subtitle: "The AI coding tools SpawnSweep looks for on this Mac, and how to connect them.")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
                 ForEach(Array(zip(agents, statuses)), id: \.0) { agent, status in
                     tile(agent, status)
