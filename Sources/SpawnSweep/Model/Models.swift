@@ -149,6 +149,8 @@ struct Workspace {
     var tunnels: [Tunnel] = []
     /// Every folder with a live agent process, even one that hasn't started anything (`sessions` leaves those out).
     var agentFolders: [String: Agent] = [:]
+    /// Whether any agent process is up, with a session folder or not. Idle simulators are held while one is.
+    var agentRunning = false
     var scannedAt: Date = .distantPast
 
     /// Everything running that SpawnSweep tracks (booted simulators and Docker stacks are resources too).

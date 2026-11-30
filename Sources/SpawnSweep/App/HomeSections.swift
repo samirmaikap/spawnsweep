@@ -49,10 +49,10 @@ enum HomeSections {
     static func idleSet(_ ws: Workspace, finished: [Session], idleSims: [Device]) -> IdleSet {
         // The scanner files a booted simulator under `unattached` only when no listed session owns it.
         let loose = Dictionary(ws.unattached.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let agentsRunning = !ws.agentFolders.isEmpty, now = Date()
+        let now = Date()
         var set = IdleSet(sessions: finished.filter(\.isFinished))
         set.simulators = idleSims.compactMap { d in
-            loose["sim:\(d.udid)"].map { (device: d, resource: $0, hold: holdReason(d, agentsRunning: agentsRunning, now: now)) }
+            loose["sim:\(d.udid)"].map { (device: d, resource: $0, hold: holdReason(d, agentsRunning: ws.agentRunning, now: now)) }
         }
         return set
     }
@@ -122,7 +122,7 @@ enum HomeSections {
         let unknown = "…"
         return [(label: "Running", value: scanned ? String(running) : unknown),
                 (label: "Idle", value: scanned ? String(idle) : unknown),
-                (label: "Safe to clean", value: measured || freeable > 0 ? Fmt.bytes(freeable) : unknown)]
+                (label: "Can be freed", value: measured || freeable > 0 ? Fmt.bytes(freeable) : unknown)]
     }
 
     /// More memory first. Equal sizes keep one order, so rows don't swap places between scans.
