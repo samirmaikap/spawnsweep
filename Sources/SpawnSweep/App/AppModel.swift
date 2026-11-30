@@ -490,9 +490,7 @@ final class AppModel {
         spec.activityTitle = "Moved \(w.repoName) / \(w.branch ?? "worktree") to the recycle bin"
         if let why = Actions.canRecycle(w) { spec.warning = why; spec.action = nil; spec.confirmTitle = "OK" }
         else {
-            if let tool = w.appMadeBy?.rawValue {
-                spec.warning = "\(tool) made this worktree. If a saved \(tool) chat still points here, it won't find these files until you restore it from the Recycle bin."
-            }
+            spec.warning = w.savedChatWarning
             spec.action = { _ in Self.outcome(Actions.recycle(w), freed: w.sizeBytes) }
         }
         present(spec)
@@ -509,7 +507,7 @@ final class AppModel {
                               confirmTitle: "Push & remove")
         spec.activityTitle = "Pushed and removed \(w.repoName) / \(w.branch ?? "worktree")"
         if w.appMadeBy == .claude { spec.warning = Actions.canRecycle(w); spec.action = nil; spec.confirmTitle = "OK" }
-        else { spec.action = { _ in Self.outcome(Actions.pushAndRecycle(w), freed: w.sizeBytes) } }
+        else { spec.warning = w.savedChatWarning; spec.action = { _ in Self.outcome(Actions.pushAndRecycle(w), freed: w.sizeBytes) } }
         present(spec)
     }
 

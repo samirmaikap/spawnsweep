@@ -430,6 +430,11 @@ enum DiskScanner {
             assert(Actions.canRecycle(wt("/w/app/.claude/worktrees/feat", .pushedNotMerged))?.contains("Claude") == true)
             // Claude's unmerged refusal also holds for a Claude worktree inside another app's.
             assert(wt(Shell.home + "/conductor/workspaces/app/feat/.claude/worktrees/x", .merged).appMadeBy == .claude)
+            // A person may still remove another app's worktree, and is told which app's chat may point at it.
+            let warning = wt(Shell.home + "/.codex/worktrees/ab12/app", .merged).savedChatWarning
+            assert(warning?.contains("Codex") == true && warning?.contains("Claude") == false, "Codex worktree warning: \(warning ?? "none")")
+            assert(wt("/w/app-feature", .merged).savedChatWarning == nil)
+            assert(Actions.canRecycle(wt(Shell.home + "/.codex/worktrees/ab12/app", .pushedNotMerged)) == nil)
         }
     }
 }
