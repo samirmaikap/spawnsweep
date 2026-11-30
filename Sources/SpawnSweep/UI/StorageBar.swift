@@ -39,7 +39,7 @@ struct StorageBar: View {
             .background(Theme.surface.opacity(bare ? 0 : 0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .help(summary)
         .accessibilityLabel("Macintosh HD, \(summary)")
         .accessibilityValue(known ? caption : "")

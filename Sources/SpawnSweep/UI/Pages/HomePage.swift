@@ -74,7 +74,7 @@ private struct HomeHeader: View {
             .padding(.horizontal, 14).padding(.vertical, 11)
             .clay(radius: 20)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bare)
         .help("Find a project, port, or session (⌘K)")
         .accessibilityLabel("Open the command palette")
     }
@@ -226,7 +226,7 @@ private struct HomeRowView: View {
                               value: row.memoryBytes > 0 ? Fmt.bytes(row.memoryBytes) : "")
         if case .session(let folder) = row.kind {
             Button { model.openSession(folder) } label: { content }
-                .buttonStyle(.plain)
+                .buttonStyle(.bare)
                 .help(tooltip)
                 .accessibilityHint("Opens the session")
         } else {

@@ -137,7 +137,7 @@ struct MacOverviewPage: View {
 
     private func card(_ page: Page, symbol: String? = nil, title: String, value: String, caption: String) -> some View {
         Button { model.go(page) } label: { CardLabel(symbol: symbol ?? page.symbol, title: title, value: value, caption: caption) }
-            .buttonStyle(.plain)
+            .buttonStyle(.bare)
             .accessibilityLabel("Open \(title), \(value)")
             .accessibilityHint(caption)
     }
