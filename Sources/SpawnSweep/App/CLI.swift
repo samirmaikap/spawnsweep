@@ -166,12 +166,14 @@ extension CLI {
         assert(Fmt.hour(19) == "7 PM" && Fmt.hour(0) == "12 AM" && Fmt.hour(12) == "12 PM")
 
         // The text and fill pairs of the colour roles stay readable (4.5:1 or more).
-        assert(Theme.contrast(0x3A2A20, 0xFBF6F0) >= 4.5, "text on background")
-        assert(Theme.contrast(0x6F5A4C, 0xFBF6F0) >= 4.5, "secondary text on background")
-        assert(Theme.contrast(0xFFFFFF, 0xCC4A0E) >= 4.5, "white on the orange button")
-        assert(Theme.contrast(0xB33F0B, 0xFFE2CC) >= 4.5, "orange text on orange tint")
-        assert(Theme.contrast(0x5B4B9A, 0xEAE4F7) >= 4.5, "lilac text on lilac tint")
-        assert(Theme.contrast(0x9E3527, 0xFBE3DF) >= 4.5, "rose text on rose tint")
+        typealias Hex = Theme.Hex
+        assert(Theme.contrast(Hex.text, Hex.bg) >= 4.5, "text on background")
+        assert(Theme.contrast(Hex.secondary, Hex.bg) >= 4.5, "secondary text on background")
+        assert(Theme.contrast(Hex.onAccent, Hex.accent) >= 4.5, "white on the orange button")
+        assert(Theme.contrast(Hex.accentText, Hex.accentFill) >= 4.5, "orange text on orange tint")
+        assert(Theme.contrast(Hex.lilacText, Hex.lilacFill) >= 4.5, "lilac text on lilac tint")
+        assert(Theme.contrast(Hex.roseText, Hex.roseFill) >= 4.5, "rose text on rose tint")
+        assert(Theme.contrast(Hex.keepText, Hex.tint) >= 4.5, "keep text on neutral tint")
 
         // Prefs: every field survives a round trip (catches a field missing from the tolerant decoder) ...
         var full = Prefs()

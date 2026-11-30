@@ -100,7 +100,7 @@ struct SafetyPage: View {
 
     private var kept: some View {
         HStack(spacing: 14) {
-            Badge(text: "Always kept", style: .success)
+            Badge(text: "Always kept")
             Button("Manage") { manage() }.buttonStyle(.quiet).accessibilityLabel("Manage protected resources")
         }
     }

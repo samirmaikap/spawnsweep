@@ -84,7 +84,7 @@ struct SessionDetailPage: View {
                                 subtitle: r.link == .weak ? r.detail + " · linked by name or timing" : r.detail,
                                 value: Fmt.bytes(r.memoryBytes)) {
                         if kept || r.ports.contains(where: model.isProtected(port:)) {
-                            Badge(text: "Protected", style: .success)
+                            Badge(text: "Protected")
                         } else {
                             Button(Self.stopLabel(r)) { model.reviewStop(r) }.buttonStyle(.quiet)
                         }
@@ -138,7 +138,7 @@ struct SessionDetailPage: View {
     }
 
     private func stateBadge(_ s: Session) -> Badge {
-        if s.pinned { return Badge(text: "Pinned · always kept", style: .success) }
+        if s.pinned { return Badge(text: "Pinned · always kept") }
         let tone: Badge.Style = s.resources.isEmpty ? .neutral : .ended
         switch s.state {
         case .active: return Badge(text: "Active · working now", style: .success)
