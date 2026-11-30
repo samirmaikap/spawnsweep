@@ -32,7 +32,7 @@ struct SafetyPage: View {
     private func tunnelRow(_ t: Tunnel) -> some View {
         let port: String = t.targetPort.map { "localhost:" + String($0) } ?? "A local port"
         return ResourceRow(symbol: "exclamationmark.shield.fill", title: port + " via " + t.tool,
-                           subtitle: context(t) + " · anyone with the link can reach it", tone: .rose) {
+                           subtitle: context(t) + " · open to the internet", tone: .rose) {
             Button { model.reviewStop(t.resource) } label: { Label("Stop Tunnel", systemImage: "stop.fill") }
                 .buttonStyle(.danger)
                 .accessibilityLabel("Stop the \(t.tool) tunnel")

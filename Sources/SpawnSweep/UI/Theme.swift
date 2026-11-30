@@ -293,6 +293,8 @@ struct PageHeader<Trailing: View>: View {
     var back: (title: String, action: () -> Void)?
     let title: String
     let subtitle: String
+    /// A folder, kept to one line of its own so a long one shortens in the middle instead of wrapping.
+    var path: String?
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -300,8 +302,13 @@ struct PageHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let back { BackLink(title: back.title, action: back.action) }
                 Text(title).heading(30).lineLimit(1).truncationMode(.middle).accessibilityAddTraits(.isHeader)
-                Text(subtitle).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let path {
+                    Text(path).font(.system(size: 13)).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.middle)
+                }
             }
             Spacer(minLength: 0)
             HStack(spacing: 10) { trailing() }.fixedSize()

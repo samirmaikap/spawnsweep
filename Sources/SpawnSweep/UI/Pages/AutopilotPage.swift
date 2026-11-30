@@ -14,8 +14,10 @@ struct AutopilotPage: View {
 
         PageScroll {
             PageHeader(title: "Autopilot",
-                       subtitle: Edition.hasPro ? "Rules watch for leftovers and preview, ask first or act on their own. Start with a dry run."
-                                                : "Rules preview what would be put away. Nothing changes on its own.") {
+                       // The same test as `effectiveMode`: without a license every rule only previews.
+                       subtitle: Edition.hasPro && model.license.isPro
+                           ? "Rules watch for leftovers and preview, ask first or act on their own. Start with a dry run."
+                           : "Rules preview what would be put away. Nothing changes on its own.") {
                 Button { newRule() } label: { Label("New Rule", systemImage: "plus") }.buttonStyle(.primary)
             }
 
