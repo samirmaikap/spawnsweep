@@ -135,7 +135,7 @@ struct SessionsPage: View {
         .accessibilityLabel("Checking what your agents left running")
     }
 
-    // ponytail: SkeletonBlock's tint fill vanishes on the hero gradient; a faint text tint stays visible.
+    // ponytail: SkeletonBlock's tint fill vanishes on the peach hero card; a faint text tint stays visible.
     private func heroBar(_ width: CGFloat, _ height: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.text.opacity(0.08)).frame(width: width, height: height)
     }

@@ -53,9 +53,9 @@ Tighter tracking for large headings. Tabular numerals for values. Never shrink t
 
 ## 4. Glass and surfaces
 
-Clay with a light touch of glass. Large cards (panels, heroes) are frosted: about 60% fill over the material, a thin bright rim, and a soft sheen across the top. Small dense tiles stay opaque for steady reading but get the same rim and sheen. Soft peach glows on the canvas give the glass color to pick up. Broad, soft, low-contrast shadows. With Reduce Transparency every surface is opaque, with no rim or sheen. Support Increase Contrast.
+Clay with Liquid Glass. Large cards (panels, heroes) are glass with a broad, soft, low-contrast clay shadow under them; hero cards add a warm peach tint. Glass is `glassEffect` on macOS 26 and later, `.regularMaterial` under the fill at 60% on macOS 14 and 15, and solid white at 85% with Reduce Transparency. Never glass inside glass: what sits inside a card or the menu bar popover is solid. Small dense tiles stay opaque for steady reading. Soft peach glows on the canvas give the glass color to pick up. Support Increase Contrast.
 
-Radius: popover 20–22, cleanup summary 18–20, content panel 12–14, buttons/inputs 7–9, badges 5–6.
+Radius: dialog 28, cleanup summary 30, content panel 26, tiles 20–22, inputs 12. Buttons and badges are capsules.
 
 ## 5. The moon motif
 
@@ -77,7 +77,7 @@ Sidebar order: Sessions, Ports board, Resources, Storage, Recycle bin, Autopilot
 
 ## 7. Components
 
-One primary action per decision area; secondary = quiet outlined; navigation = minimal chrome. Labels: Review cleanup, Free port, Stop stack, Slim worktree, Restore worktree, Push & remove.
+One role per button: one solid orange primary per screen; an orange-tinted action capsule with an icon for Stop, Shut Down and Stop All Idle; a quiet glass capsule for secondary actions and any action on an active session; solid rose for security actions such as Stop Tunnel. Navigation = minimal chrome. Labels: Review cleanup, Free port, Stop stack, Slim worktree, Restore worktree, Push & remove.
 
 Resource rows: Icon → name → ownership/context → value → action. Switches for persistent preferences, buttons for immediate actions. SF Symbols, restrained outline style.
 

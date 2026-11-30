@@ -58,7 +58,7 @@ struct MenuBarView: View {
                         ProPill()
                     }
                     .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(ClayBackground(radius: 14, fill: AnyShapeStyle(Theme.heroGradient), glass: false, raised: false))
+                    .background(ClayBackground(radius: 14, tint: Theme.heroTint, glass: false, raised: false))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -68,6 +68,7 @@ struct MenuBarView: View {
         }
         .padding(18)
         .frame(width: 380)
+        .environment(\.insideGlass, true)   // the popover is glass itself
         .onAppear { model.system.refresh() }
         .background {
             ZStack {
@@ -120,7 +121,7 @@ struct MenuBarView: View {
 
     private var quietCard: some View {
         HStack(spacing: 16) {
-            Moon(size: 46, rings: false)
+            Moon(size: 46)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Nothing left running.").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                 Text("Servers, simulators and stacks your agents start will show up here.")
@@ -129,7 +130,7 @@ struct MenuBarView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 20, fill: Theme.heroGradient, glass: false)
+        .clay(radius: 20, tint: Theme.heroTint, glass: false)
     }
 
     private var autopilot: some View {

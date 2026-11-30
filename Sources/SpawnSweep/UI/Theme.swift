@@ -78,7 +78,8 @@ enum Theme {
     static let glow2 = Color(hex: 0xFFE9C9)
     static let glow3 = Color(hex: 0xF6D3CC)
 
-    static let heroGradient = LinearGradient(colors: [accentFill, bg], startPoint: .topTrailing, endPoint: .bottomLeading)
+    /// The warm tint that marks a hero card, passed as `clay(tint:)`.
+    static let heroTint = Color(hex: 0xFF9A55).opacity(0.10)
 
     /// WCAG contrast ratio between two opaque sRGB colours, from 1 to 21.
     static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
@@ -106,6 +107,7 @@ struct ClayTone: Equatable {
     static let sage = ClayTone(fill: Theme.tint, glyph: Theme.keepText)
     static let sky = sage
     static let sand = sage
+    static let rose = ClayTone(fill: Theme.roseFill, glyph: Theme.roseText)
 
     /// A tone for common symbols, so the same kind of thing always has the same color.
     static func forSymbol(_ s: String) -> ClayTone {
@@ -165,45 +167,110 @@ extension View {
 
 // MARK: - Clay glass material
 
-/// Claymorphic surface: optional frosted glass under a soft tinted fill, an inner highlight at the
-/// upper left, an inner shade at the lower right, and a broad colored drop shadow.
+#if DEBUG
+/// Screenshots: `SPAWNSWEEP_REDUCE_TRANSPARENCY=1` forces that look without changing the Mac's setting.
+private let forceReduceTransparency = ProcessInfo.processInfo.environment["SPAWNSWEEP_REDUCE_TRANSPARENCY"] == "1"
+#endif
+
+private struct InsideGlassKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside a clay card or the menu bar popover. Whatever is drawn there stays solid: never glass inside glass.
+    var insideGlass: Bool {
+        get { self[InsideGlassKey.self] }
+        set { self[InsideGlassKey.self] = newValue }
+    }
+
+    /// The Mac's Reduce Transparency setting.
+    var reducesTransparency: Bool {
+        #if DEBUG
+        if forceReduceTransparency { return true }
+        #endif
+        return accessibilityReduceTransparency
+    }
+}
+
+/// The three glass paths: Liquid Glass on macOS 26 and later, a material under the fill on macOS 14 and 15,
+/// and the fill alone, nearly solid, with Reduce Transparency. Cards and quiet buttons draw it behind their content.
+private struct GlassSurface<S: InsettableShape>: View {
+    let shape: S
+    var fill = AnyShapeStyle(Theme.surface)
+    var tint: Color?
+    var shadow = Theme.clayShadow
+    var shadowRadius: CGFloat = 22
+    var shadowY: CGFloat = 12
+    @Environment(\.reducesTransparency) private var reduceTransparency
+
+    var body: some View {
+        // The macOS 15 SDK, which CI builds with, has no glassEffect, so the compiler is checked as well as the system.
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), !reduceTransparency {
+            ZStack {
+                // A pale wash of the fill behind the glass casts the clay shadow.
+                shape.fill(fill).opacity(0.35).shadow(color: shadow, radius: shadowRadius, y: shadowY)
+                Color.clear.glassEffect(.regular.tint(tint), in: shape)
+            }
+        } else {
+            frosted
+        }
+        #else
+        frosted
+        #endif
+    }
+
+    private var frosted: some View {
+        ZStack {
+            if !reduceTransparency { shape.fill(.regularMaterial) }
+            shape.fill(fill).opacity(reduceTransparency ? 0.85 : 0.6)
+            if let tint { shape.fill(tint) }
+            shape.strokeBorder(Theme.glassRim, lineWidth: 1)
+        }
+        .shadow(color: shadow, radius: shadowRadius, y: shadowY)
+    }
+}
+
+/// Claymorphic surface with a broad colored drop shadow. Cards are glass. Dense tiles (`glass: false`), and
+/// anything already inside a card, are solid clay: an inner highlight at the upper left, a shade at the lower right.
 struct ClayBackground: View {
     var radius: CGFloat = 24
     var fill = AnyShapeStyle(Theme.surface)
+    var tint: Color?
     var glass = true
     var raised = true
     var inset = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.reducesTransparency) private var reduceTransparency
+    @Environment(\.insideGlass) private var insideGlass
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        ZStack {
-            let frosted = glass && !reduceTransparency
-            if frosted { shape.fill(.ultraThinMaterial) }
-            if inset {
-                shape.fill(fill.shadow(.inner(color: Theme.clayShade, radius: 5, x: 2, y: 3))
-                               .shadow(.inner(color: Theme.clayHighlight, radius: 4, x: -2, y: -2)))
-            } else {
-                shape.fill(fill.opacity(frosted ? 0.62 : 1)
-                               .shadow(.inner(color: Theme.clayHighlight, radius: 7, x: 3, y: 4))
+        if inset {
+            shape.fill(fill.shadow(.inner(color: Theme.clayShade, radius: 5, x: 2, y: 3))
+                           .shadow(.inner(color: Theme.clayHighlight, radius: 4, x: -2, y: -2)))
+                .clipShape(shape.inset(by: 1))
+        } else if glass && !insideGlass {
+            GlassSurface(shape: shape, fill: fill, tint: tint, shadow: raised ? Theme.clayShadow : .clear)
+        } else {
+            ZStack {
+                shape.fill(fill.shadow(.inner(color: Theme.clayHighlight, radius: 7, x: 3, y: 4))
                                .shadow(.inner(color: Theme.clayShade, radius: 10, x: -4, y: -6)))
-                // Every raised card gets the glass edge; small solid tiles (glass: false) stay opaque for steady reading.
+                if let tint { shape.fill(tint) }
                 if !reduceTransparency {
                     shape.fill(LinearGradient(colors: [Theme.glassSheen, .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.38)))
                     shape.strokeBorder(Theme.glassRim, lineWidth: 1)
                 }
             }
+            // A fill with inner shadows leaves a bright fringe on the curved edge pixels (seen on large
+            // corners). Trimming 1pt off the edge removes it.
+            .clipShape(shape.inset(by: 1))
+            .shadow(color: raised ? Theme.clayShadow : .clear, radius: raised ? 22 : 0, x: 0, y: raised ? 12 : 0)
         }
-        // A gradient fill with inner shadows leaves a bright fringe on the curved edge pixels (seen on
-        // the hero card's corners). Trimming 1pt off the edge removes it; solid fills look the same.
-        .clipShape(shape.inset(by: 1))
-        .shadow(color: raised ? Theme.clayShadow : .clear, radius: raised ? 22 : 0, x: 0, y: raised ? 12 : 0)
     }
 }
 
 extension View {
-    func clay(radius: CGFloat = 24, fill: some ShapeStyle = Theme.surface, glass: Bool = true, raised: Bool = true) -> some View {
-        background(ClayBackground(radius: radius, fill: AnyShapeStyle(fill), glass: glass, raised: raised))
+    func clay(radius: CGFloat = 24, fill: some ShapeStyle = Theme.surface, tint: Color? = nil, glass: Bool = true, raised: Bool = true) -> some View {
+        environment(\.insideGlass, true)
+            .background(ClayBackground(radius: radius, fill: AnyShapeStyle(fill), tint: tint, glass: glass, raised: raised))
     }
 
     func clayInset(radius: CGFloat = 16, fill: some ShapeStyle = Theme.tint) -> some View {
@@ -211,15 +278,16 @@ extension View {
     }
 }
 
-/// The content canvas: calm background with soft color fields.
+/// The content canvas: a warm gradient with three soft glows, so the glass has something to pick up.
 struct Canvas: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Theme.bg, Theme.bgBottom], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Theme.glow1, Theme.glow1.opacity(0)], center: .topTrailing, startRadius: 0, endRadius: 620)
-            RadialGradient(colors: [Theme.glow2, Theme.glow2.opacity(0)], center: .bottomLeading, startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Theme.glow3.opacity(0.7), Theme.glow3.opacity(0)], center: UnitPoint(x: 0.75, y: 0.95), startRadius: 0, endRadius: 420)
+            Circle().fill(Theme.glow1.opacity(0.75)).frame(width: 520).blur(radius: 120).offset(x: 360, y: -300)
+            Circle().fill(Theme.glow2.opacity(0.8)).frame(width: 460).blur(radius: 110).offset(x: -380, y: 260)
+            Circle().fill(Theme.glow3.opacity(0.55)).frame(width: 380).blur(radius: 110).offset(x: 420, y: 380)
         }
+        .clipped()   // the glows must not spill over the sidebar
         .ignoresSafeArea()
     }
 }
@@ -351,11 +419,12 @@ struct HeroCard<Content: View>: View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 30, fill: Theme.heroGradient)
+            .clay(radius: 30, tint: Theme.heroTint)
     }
 }
 
-/// Puffy clay icon. `tone` picks a pastel; without it the tone follows the symbol.
+/// Clay icon tile: a flat tone with a bright rim and a small soft shadow. `tone` picks a pastel; without it
+/// the tone follows the symbol.
 struct IconTile: View {
     let symbol: String
     var size: CGFloat = 44
@@ -374,15 +443,11 @@ struct IconTile: View {
         let t = tone ?? ClayTone.forSymbol(symbol)
         let shape = RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
         Image(systemName: symbol)
-            .font(.system(size: size * 0.42, weight: .medium))
+            .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(t.glyph)
             .frame(width: size, height: size)
-            .background {
-                shape.fill(t.fill
-                    .shadow(.inner(color: Theme.clayHighlight, radius: size * 0.08, x: size * 0.05, y: size * 0.06))
-                    .shadow(.inner(color: Theme.clayShade, radius: size * 0.1, x: -size * 0.05, y: -size * 0.07)))
-                    .shadow(color: Theme.clayShadow, radius: size * 0.16, x: 0, y: size * 0.1)
-            }
+            .background(shape.fill(t.fill).shadow(color: Theme.clayShadow, radius: 3, y: 2))
+            .overlay(shape.strokeBorder(.white.opacity(0.85), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -404,7 +469,7 @@ struct Badge: View {
         .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 10).padding(.vertical, 4)
         .foregroundStyle(fg)
-        .background(Capsule().fill(bg.shadow(.inner(color: Theme.clayHighlight, radius: 2, x: 1, y: 1))))
+        .background(bg, in: Capsule())
     }
 
     private var fg: Color {
@@ -419,6 +484,30 @@ struct Badge: View {
         case .ended, .warning: return Theme.amberFill
         case .success: return Theme.accentFill
         default: return Theme.tint
+        }
+    }
+}
+
+/// How safe an item is to clean. Colour never carries it alone: each tier has its own words and symbol.
+struct TierTag: View {
+    enum Kind { case safe, review, keep }
+    let kind: Kind
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: look.symbol).font(.system(size: 9.5)).accessibilityHidden(true)
+            Text(look.text).font(.system(size: 11, weight: .semibold))
+        }
+        .foregroundStyle(look.ink)
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(look.fill, in: Capsule())
+    }
+
+    private var look: (text: String, symbol: String, ink: Color, fill: Color) {
+        switch kind {
+        case .safe: return ("Safe", "checkmark.shield.fill", Theme.accentText, Theme.accentFill)
+        case .review: return ("To review", "questionmark.circle.fill", Theme.lilacText, Theme.lilacFill)
+        case .keep: return ("Protected", "lock.fill", Theme.keepText, Theme.tint)
         }
     }
 }
@@ -536,45 +625,103 @@ struct RowList<Item: Identifiable, Row: View>: View {
 
 // MARK: - Buttons (§7)
 
-struct PrimaryButtonStyle: ButtonStyle {
-    var large = false
-    @Environment(\.isEnabled) private var enabled
+/// A capsule's icon sits a size under its text.
+private struct CapsuleIconLabelStyle: LabelStyle {
+    let large: Bool
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: large ? 14 : 11, style: .continuous)
+        HStack(spacing: 6) {
+            configuration.icon.font(.system(size: large ? 13 : 10.5, weight: .bold)).accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+/// What every button capsule shares: type, padding, and the pressed and disabled states. It's a view rather than
+/// part of each style, so it reads the environment even when a dialog wraps its style in `AnyButtonStyle`.
+private struct CapsuleLabel<Fill: View>: View {
+    let configuration: ButtonStyleConfiguration
+    let ink: Color
+    var weight = Font.Weight.semibold
+    var large = false
+    var disabledOpacity = 0.5
+    @ViewBuilder let fill: (_ enabled: Bool) -> Fill
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
         configuration.label
-            .font(.system(size: large ? 15 : 13, weight: .semibold))
-            .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, large ? 24 : 16).padding(.vertical, large ? 13 : 8)
-            .background {
-                shape.fill(Theme.accent
-                    .shadow(.inner(color: .white.opacity(0.35), radius: 3, x: 1, y: 2))
-                    .shadow(.inner(color: .black.opacity(0.18), radius: 4, x: -1, y: -2)))
-                    .opacity(enabled ? 1 : 0.45)
-            }
-            .shadow(color: Theme.accent.opacity(configuration.isPressed ? 0.15 : 0.35), radius: configuration.isPressed ? 4 : 12, y: configuration.isPressed ? 2 : 7)
+            .labelStyle(CapsuleIconLabelStyle(large: large))
+            .font(.system(size: large ? 15 : 12.5, weight: weight))
+            .foregroundStyle(ink)
+            .padding(.horizontal, large ? 20 : 12).padding(.vertical, large ? 11 : 6)
+            .background { fill(enabled) }
+            .contentShape(Capsule())
+            .opacity(enabled ? 1 : disabledOpacity)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
+/// The one main action on a screen: solid orange.
+struct PrimaryButtonStyle: ButtonStyle {
+    var large = false
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        // Disabled dims only the capsule, so the label stays legible.
+        CapsuleLabel(configuration: configuration, ink: Theme.onAccent, large: large, disabledOpacity: 1) { enabled in
+            Capsule().fill(Theme.accent)
+                .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)],
+                                                               startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                .shadow(color: Theme.accent.opacity(pressed ? 0.15 : 0.35), radius: pressed ? 4 : 12, y: pressed ? 2 : 6)
+                .opacity(enabled ? 1 : 0.45)
+        }
+    }
+}
+
+/// Secondary actions, and any action on an active session.
 struct QuietButtonStyle: ButtonStyle {
     var destructive = false
-    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(destructive ? Theme.destructive : Theme.text)
-            .padding(.horizontal, 14).padding(.vertical, 7)
-            .background {
-                shape.fill((configuration.isPressed ? Theme.tint : Theme.surface)
-                    .shadow(.inner(color: Theme.clayHighlight, radius: 3, x: 1, y: 2))
-                    .shadow(.inner(color: Theme.clayShade, radius: 4, x: -1, y: -2)))
-            }
-            .shadow(color: Theme.clayShadow.opacity(configuration.isPressed ? 0.3 : 0.8), radius: configuration.isPressed ? 2 : 6, y: configuration.isPressed ? 1 : 3)
-            .opacity(enabled ? 1 : 0.5)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+        CapsuleLabel(configuration: configuration, ink: destructive ? Theme.roseText : Theme.text, weight: .medium) { _ in
+            QuietCapsule(pressed: configuration.isPressed)
+        }
+    }
+}
+
+/// Glass on the page, a solid light capsule inside a card.
+private struct QuietCapsule: View {
+    let pressed: Bool
+    @Environment(\.insideGlass) private var insideGlass
+
+    var body: some View {
+        if insideGlass {
+            // A little see-through, so it shows on a white tile and on the popover's cream alike.
+            Capsule().fill(Theme.tintStrong.opacity(pressed ? 1 : 0.7))
+        } else {
+            GlassSurface(shape: Capsule(), shadowRadius: 6, shadowY: 3)
+                .overlay(Capsule().fill(Theme.tintStrong.opacity(pressed ? 0.6 : 0)))
+        }
+    }
+}
+
+/// Stop, Shut Down and Stop All Idle: orange-tinted, always with an icon.
+struct ActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CapsuleLabel(configuration: configuration, ink: Theme.accentText) { _ in
+            Capsule().fill(Theme.accentFill)
+                .overlay(Capsule().fill(Theme.accentBright.opacity(configuration.isPressed ? 0.15 : 0)))
+                .overlay(Capsule().strokeBorder(Theme.accentBright.opacity(0.35), lineWidth: 1))
+        }
+    }
+}
+
+/// Security actions such as Stop Tunnel: solid rose.
+struct DangerButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CapsuleLabel(configuration: configuration, ink: .white) { _ in
+            Capsule().fill(Theme.rose)
+                .overlay(Capsule().fill(Color.black.opacity(configuration.isPressed ? 0.12 : 0)))
+                .shadow(color: Theme.rose.opacity(0.3), radius: 8, y: 4)
+        }
     }
 }
 
@@ -584,6 +731,12 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 extension ButtonStyle where Self == QuietButtonStyle {
     static var quiet: QuietButtonStyle { QuietButtonStyle() }
+}
+extension ButtonStyle where Self == ActionButtonStyle {
+    static var action: ActionButtonStyle { ActionButtonStyle() }
+}
+extension ButtonStyle where Self == DangerButtonStyle {
+    static var danger: DangerButtonStyle { DangerButtonStyle() }
 }
 
 /// "‹ Storage": back to the page a detail page opened from. ⌘[ works too.
@@ -639,13 +792,13 @@ struct WarningBanner: View {
     let text: String
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            IconTile(symbol: "exclamationmark.triangle", size: 32, tone: .peach)
-            Text(text).foregroundStyle(Theme.amberText).fixedSize(horizontal: false, vertical: true)
+            IconTile(symbol: "exclamationmark.triangle", size: 32, tone: .rose)
+            Text(text).foregroundStyle(Theme.roseText).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .font(.system(size: 13, weight: .medium))
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .clayInset(radius: 18, fill: Theme.warningFill)
+        .clayInset(radius: 18, fill: Theme.roseFill)
     }
 }
 
@@ -821,56 +974,38 @@ struct EmptyState: View {
 
 struct Moon: View {
     var size: CGFloat = 250
-    var rings = true
 
     var body: some View {
         ZStack {
-            if rings {
-                Circle().fill(Color.white.opacity(0.12)).frame(width: size * 1.45, height: size * 1.45)
-                Circle().strokeBorder(Theme.accent.opacity(0.14), lineWidth: 1).frame(width: size * 1.35, height: size * 1.35)
-            }
-            Circle()
-                .fill(RadialGradient(colors: [Color(hex: 0xF7FAEC), Color(hex: 0xD3E2BE), Color(hex: 0x9DBB88), Color(hex: 0x5F8A66)],
-                                     center: UnitPoint(x: 0.28, y: 0.22), startRadius: 0, endRadius: size * 0.85))
-                .frame(width: size, height: size)
-                .shadow(color: Color(hex: 0x3F6447).opacity(0.25), radius: size * 0.08, x: size * 0.03, y: size * 0.06)
-            Circle()
-                .fill(LinearGradient(colors: [Color(hex: 0xE3EBD9), Color(hex: 0xC4D5BA)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .shadow(.inner(color: Color(hex: 0x587A5C).opacity(0.35), radius: size * 0.035, x: size * 0.012, y: size * 0.02)))
-                .frame(width: size * 0.64, height: size * 0.64)
-                .offset(x: size * 0.06, y: -size * 0.1)
-            Circle()
-                .strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .clear], startPoint: .topLeading, endPoint: .center), lineWidth: 1.5)
-                .frame(width: size, height: size)
+            Circle().fill(RadialGradient(colors: [Color(hex: 0xFFF1E3), Color(hex: 0xF4B588)], center: UnitPoint(x: 0.35, y: 0.3),
+                                         startRadius: 1, endRadius: size * 0.72))
+            crater(0.42, width: 0.2, x: 0.14, y: 0.1)
+            crater(0.32, width: 0.12, x: -0.16, y: 0.18)
+            crater(0.28, width: 0.09, x: -0.05, y: -0.2)
         }
+        .frame(width: size, height: size)
+        .shadow(color: Color(hex: 0xE07A3A).opacity(0.28), radius: size * 0.22, y: size * 0.1)
         .accessibilityHidden(true)
+    }
+
+    /// Width and offsets are fractions of the moon's size.
+    private func crater(_ opacity: Double, width: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+        Circle().fill(Color(hex: 0xE89A6A).opacity(opacity)).frame(width: size * width).offset(x: size * x, y: size * y)
     }
 }
 
-/// The app's mark: the moon on a deep sage clay tile, as on the Sessions hero. App icon, sidebar, menu bar popover.
+/// The app's mark: the apricot moon and its soft glow. Sidebar, menu bar popover, Settings, the Pro page and
+/// the app icon.
 struct AppMark: View {
     var size: CGFloat = 42
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.235, style: .continuous)
-        ZStack {
-            shape.fill(LinearGradient(colors: [Color(hex: 0x4F6B57), Color(hex: 0x2B3C30)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                           .shadow(.inner(color: .white.opacity(0.2), radius: size * 0.03, x: size * 0.015, y: size * 0.02))
-                           .shadow(.inner(color: .black.opacity(0.35), radius: size * 0.05, x: -size * 0.02, y: -size * 0.03)))
-                // Same 1-pixel trim as ClayBackground: gradient + inner shadow leaves a bright fringe on curves.
-                .clipShape(shape.inset(by: max(0.5, size * 0.002)))
-            Moon(size: size * 0.58, rings: true)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
+    var body: some View { Moon(size: size) }
 }
 
 /// The moon on its own, sized for the menu bar. Kept in color, like the app icon.
 @MainActor
 enum MenuBarIcon {
     static let image: NSImage = {
-        let r = ImageRenderer(content: Moon(size: 15, rings: false).frame(width: 18, height: 18))
+        let r = ImageRenderer(content: Moon(size: 15).frame(width: 18, height: 18))
         r.scale = 2
         let img = r.nsImage ?? NSImage()
         img.size = NSSize(width: 18, height: 18)
