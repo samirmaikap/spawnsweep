@@ -94,7 +94,11 @@ struct Session: Identifiable, Hashable {
     var isWorktree: Bool
 
     var memoryBytes: Int64 { resources.reduce(0) { $0 + $1.memoryBytes } }
-    var needsAttention: Bool { !pinned && !state.isActive && !resources.isEmpty }
+    /// Leftovers worth a look: an ended session's, or an idle one's that a live agent started. An idle session with only
+    /// weak links (a server run in an editor's terminal) is someone's current work.
+    var needsAttention: Bool {
+        !pinned && !state.isActive && !resources.isEmpty && (state.isEnded || resources.contains { $0.link == .strong })
+    }
     /// Resources a sweep may stop without asking item by item.
     var sweepable: [Resource] { (pinned || state.isActive) ? [] : resources.filter { $0.link == .strong && !$0.protected } }
 }

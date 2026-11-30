@@ -396,7 +396,8 @@ final class AppModel {
         for s in stacks { items.append(DialogItem(id: s.id, label: s.title, detail: "\(s.containerIDs.count) containers")) }
         for d in sims { items.append(DialogItem(id: d.id, label: d.title, detail: "1 device")) }
         if !tunnels.isEmpty { items.append(DialogItem(id: "tunnel", label: "Public tunnels", detail: "\(tunnels.count)")) }
-        for w in weak { items.append(DialogItem(id: w.id, label: w.title, detail: "linked by name or timing", checked: false)) }
+        // With nothing to sweep the dialog has no action, so a tickable row would lead nowhere.
+        for w in weak where !sessions.isEmpty { items.append(DialogItem(id: w.id, label: w.title, detail: "linked by name or timing", checked: false)) }
         let n = sessions.count
         var spec = DialogSpec(title: n == 0 ? "Nothing to put away" : "Put away \(n) session\(n == 1 ? "" : "s")?",
                               subtitle: n == 0 ? "Every session is active, pinned, or already tidy." : "Stop the resources they started. Keep every line of work.",

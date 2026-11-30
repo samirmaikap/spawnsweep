@@ -115,7 +115,7 @@ enum Scanner {
                 owner[r.id] = (folder, host.agent, .weak)
                 // Where a code editor and another app both started something here, the other app speaks for the folder.
                 if hosts[folder] == nil || host.agent.tool.editorSupportFolder == nil { hosts[folder] = host }
-                if !countsForSimulatorTiming(host.agent) { untimed.insert(r.id) }
+                if !countsForSimulatorTiming(host.agent, cwd: cwd) { untimed.insert(r.id) }
             } else if let cwd = r.cwd, let (folder, agent) = worktreeFolder(cwd) {
                 // Only the folder ties it to an agent (one we may not see running, like the Codex app), so link it
                 // weakly: it's shown with the session but never stopped by a sweep, a rule or the end-of-session hook.
@@ -275,9 +275,12 @@ enum Scanner {
         return nil
     }
 
-    /// Whether a server linked through this app may pull a booted simulator into its session by boot time. Not a code
-    /// editor's: its terminal runs the person's own work, and a session's simulator can be shut down with Xcode open.
-    static func countsForSimulatorTiming(_ host: Agent) -> Bool { host.tool.editorSupportFolder == nil }
+    /// Whether a server linked through this app may pull a booted simulator into its session by boot time. The Claude
+    /// and Codex apps' servers do, and so does any app's in an agent worktree. Another app's elsewhere (an editor's
+    /// terminal) is the person's own work, and a session's simulator can be shut down with Xcode open.
+    static func countsForSimulatorTiming(_ host: Agent, cwd: String) -> Bool {
+        host == .claudeApp || host == .codex || worktreeFolder(cwd) != nil
+    }
 
     /// Whether an app-started link may make `folder` a session: only folders under home, outside ~/Library. An app's
     /// own headless browser runs in "/" or among its app data, which is no session.
