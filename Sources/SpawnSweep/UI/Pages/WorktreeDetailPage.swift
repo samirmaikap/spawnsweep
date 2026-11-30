@@ -80,7 +80,7 @@ struct WorktreeDetailPage: View {
                 }
                 if total > 0 {
                     VStack(alignment: .leading, spacing: 10) {
-                        StorageBar(segments: [(deps, Theme.accent)], total: total)
+                        SegmentBar(segments: [(deps, Theme.accent)], total: total)
                         HStack {
                             let pct = Int((Double(deps) / Double(total) * 100).rounded())
                             Text("\(pct)% dependencies · \(100 - pct)% code, local changes, and other files")

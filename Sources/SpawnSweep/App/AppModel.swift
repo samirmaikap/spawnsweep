@@ -176,6 +176,7 @@ final class AppModel {
             diskUpdatedAt = cached.scannedAt
         }
         reloadFiles()
+        system.refresh()   // the storage bar has numbers at launch, not only from the first tick
         refresh(withStats: true)
         refreshDisk()
         timer = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in
@@ -361,6 +362,7 @@ final class AppModel {
                     self.dialog = s
                 }
                 self.refresh()
+                self.system.refreshNow()   // the storage bar shows what the clean freed
                 if outcome.freedDisk > 0 { self.refreshDisk() }
             }
         }

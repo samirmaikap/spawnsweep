@@ -104,7 +104,8 @@ struct PaletteHint: View {
     }
 }
 
-/// Floating glass sidebar: brand, grouped pages, Settings pinned at the bottom. What sits inside is solid.
+/// Floating glass sidebar: brand, grouped pages, then the storage bar and Settings pinned at the bottom. What sits
+/// inside is solid.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
 
@@ -143,7 +144,9 @@ struct Sidebar: View {
             }
             .scrollIndicators(.never)
 
-            if Edition.hasPro && !model.license.isPro { SidebarProCard().padding(.top, 6) }
+            if Edition.hasPro && !model.license.isPro { SidebarProCard().padding(.vertical, 6) }
+            // No space of its own above: at the 720 minimum height every point counts, and the scroll content ends with 12.
+            StorageBar().padding(.horizontal, 12)
             SidebarItem(page: .settings, selected: model.page == .settings)
                 .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 14)
         }

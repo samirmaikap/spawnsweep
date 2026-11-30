@@ -72,7 +72,7 @@ The sidebar is a floating glass panel. Top to bottom:
 | Automate | Autopilot, Connections |
 | Trust | Safety, Activity |
 
-Settings is pinned at the bottom. Sections scroll when the window is short. Item tiles are neutral; the selected item has an orange-tinted tile on a white plate. Counts: Home, sessions that need attention (orange tint); Recycle bin, items in it (neutral); Safety, open tunnels (solid rose). Onboarding reachable from setup/settings. ⌘K finds a project, port, session or page.
+Settings is pinned at the bottom. Above it, the storage panel: free space, a bar of what's used with the part that can be freed, and a caption with both figures; the used part turns bright orange under 10% free, and a click opens Home. Sections scroll when the window is short. Item tiles are neutral; the selected item has an orange-tinted tile on a white plate. Counts: Home, sessions that need attention (orange tint); Recycle bin, items in it (neutral); Safety, open tunnels (solid rose). Onboarding reachable from setup/settings. ⌘K finds a project, port, session or page.
 
 - Home: what's running, and what's left over from finished work, in one place; owner, project, state, ports, memory, and the action to stop. A session opens its detail page. A Docker stack is one unit.
 - Storage: reclaimable separate from total; explain exactly what slimming preserves.
