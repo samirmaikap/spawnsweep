@@ -11,14 +11,11 @@ struct SessionDetailPage: View {
     private static let hasGH = Shell.which("gh") != nil
 
     var body: some View {
-        PageScroll {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("WORKSPACE OVERVIEW").font(.system(size: 11)).tracking(2.2).foregroundStyle(Theme.secondary)
-                BackLink(title: "Home") { model.go(.home) }
-            }
+        PageScroll(spacing: 22, insets: .home) {
             if let s = model.session(folder) {
                 content(s)
             } else {
+                back
                 EmptyState(symbol: "moon", title: "This session is put away.", message: "Nothing it started is running anymore.")
             }
         }
@@ -31,109 +28,150 @@ struct SessionDetailPage: View {
         }
     }
 
+    private var back: some View { BackLink(title: "Home") { model.go(.home) } }
+
     @ViewBuilder private func content(_ s: Session) -> some View {
         let kept = s.pinned || s.state.isActive
+        header(s)
+        stats(s)
+        running(s, kept: kept)
+        source(s, kept: kept)
+    }
 
-        VStack(alignment: .leading, spacing: 22) {
-            HStack(spacing: 18) {
-                if !kept { IconTile(symbol: s.agent.symbol, size: 56) }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(s.project).heading(30)
-                    Text(s.agentAndBranch).font(.system(size: 14)).foregroundStyle(Theme.secondary)
-                }
+    private func header(_ s: Session) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                back
+                Spacer(minLength: 12)
+                jumpButtons(s)
             }
-            HStack {
-                stateBadge(s)
-                Spacer()
-                Button(s.pinned ? "Unpin session" : "Pin session") { model.togglePin(s.folder) }.buttonStyle(.quiet)
-            }
-        }
-
-        if !kept {
-            HStack(alignment: .top, spacing: 16) {
-                SessionStatTile(symbol: "memorychip", tone: .lilac) {
-                    StatBlock(value: Fmt.bytes(s.memoryBytes), label: "Memory in use")
-                }
-                SessionStatTile(symbol: "square.stack.3d.up", tone: .sky) {
-                    StatBlock(value: String(s.resources.count), label: s.resources.count == 1 ? "Resource running" : "Resources running")
-                }
-                if let start = s.resources.compactMap(\.startedAt).min() {
-                    SessionStatTile(symbol: "clock", tone: .mint) {
-                        StatBlock(value: Fmt.duration(Date().timeIntervalSince(start)), label: "Running for")
-                    }
-                }
-            }
-        }
-
-        Panel(title: kept ? "Running resources" : "Started by this session") {
-            if s.resources.isEmpty {
-                EmptyState(symbol: "checkmark", title: "Nothing running.", message: "This session has no servers, stacks, or devices left.")
-            } else {
-                RowList(items: s.resources) { r in
-                    ResourceRow(symbol: r.kind.symbol, title: r.title,
-                                subtitle: r.link == .weak ? r.detail + " · linked by name or timing" : r.detail,
-                                value: Fmt.bytes(r.memoryBytes)) {
-                        if kept || r.ports.contains(where: model.isProtected(port:)) {
-                            Badge(text: "Protected")
-                        } else {
-                            Button(Self.stopLabel(r)) { model.reviewStop(r) }.buttonStyle(.quiet)
-                        }
-                    }
-                }
-            }
-        }
-
-        if s.pinned {
-            InfoBanner(text: "This session is pinned. Sweeps and autopilot will leave it running.")
-        } else if s.state.isActive {
-            InfoBanner(text: "This agent is actively working. End-of-day sweeps will leave it running.")
-        }
-
-        Panel(title: s.isWorktree ? "Worktree" : "Jump to source", boxed: true) {
-            if s.isWorktree {
-                Text((s.folder as NSString).abbreviatingWithTildeInPath)
-                    .font(.mono(13)).foregroundStyle(Theme.secondary).textSelection(.enabled)
-            }
-            HStack(spacing: 10) {
-                Button("Editor") { Self.openInEditor(s.folder, agent: s.agent) }
-                Button("Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: s.folder)) }
-                Button("Terminal") { _ = Self.open(s.folder, with: "com.apple.Terminal") }
-                if s.isWorktree, Self.hasGH {
-                    Button("Pull request") { openPullRequest(s.folder) }
-                }
-            }
-            .buttonStyle(.quiet)
-            .padding(.top, 4)
+            Text(s.project).heading(30)
+            Text(Self.summary(s)).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
+                .textSelection(.enabled)
             if let prMessage {
                 Text(prMessage).font(.meta).foregroundStyle(Theme.secondary)
             }
         }
+    }
 
-        if !kept {
-            if uncommitted > 0 {
-                InfoBanner(text: "Uncommitted changes in \(uncommitted) file\(uncommitted == 1 ? "" : "s"). They stay in place when you close the session.")
+    private func jumpButtons(_ s: Session) -> some View {
+        HStack(spacing: 8) {
+            Button { Self.openInEditor(s.folder, agent: s.agent) } label: {
+                Label("Editor", systemImage: "chevron.left.forwardslash.chevron.right")
             }
-            HStack(spacing: 12) {
-                if !s.resources.isEmpty {
-                    Button("Review close session") { model.reviewClose(s) }.buttonStyle(.primaryLarge)
+            Button { _ = Self.open(s.folder, with: "com.apple.Terminal") } label: { Label("Terminal", systemImage: "terminal") }
+            Button { NSWorkspace.shared.open(URL(fileURLWithPath: s.folder)) } label: { Label("Finder", systemImage: "folder") }
+            if s.isWorktree, Self.hasGH {
+                Button { openPullRequest(s.folder) } label: { Label("Pull Request", systemImage: "arrow.triangle.pull") }
+            }
+        }
+        .buttonStyle(.quiet)
+        .fixedSize()
+    }
+
+    /// "Claude Code · active, working now · branch main · ~/Sites/app"
+    private static func summary(_ s: Session) -> String {
+        let state: String
+        switch s.state {
+        case _ where s.pinned: state = "pinned, always kept"
+        case .active: state = "active, working now"
+        case .idle(let since): state = "idle for " + Fmt.duration(Date().timeIntervalSince(since))
+        case .ended(let since): state = "session ended" + (since.map { " " + Fmt.ago($0) } ?? "")
+        }
+        var parts: [String] = [s.agent.rawValue, state]
+        if let branch = s.branch { parts.append("branch " + branch) }
+        parts.append((s.folder as NSString).abbreviatingWithTildeInPath)
+        return parts.joined(separator: " · ")
+    }
+
+    private func stats(_ s: Session) -> some View {
+        let ports: [String] = Set(s.resources.flatMap(\.ports)).sorted().map { ":" + String($0) }
+        return HStack(spacing: 16) {
+            stat("Memory", Fmt.bytes(s.memoryBytes))
+            stat("Ports", ports.isEmpty ? "None" : HomeRow.capped(ports).joined(separator: " "))
+            if let start = s.resources.compactMap(\.startedAt).min() {
+                stat("Running for", Fmt.duration(Date().timeIntervalSince(start)))
+            }
+            if let size = worktree(for: s)?.sizeBytes { stat("Folder", Fmt.bytes(size)) }
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clay(radius: 18)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func running(_ s: Session, kept: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeading(title: "What it's running", subtitle: Self.runningNote(s)) {
+                Button(s.pinned ? "Unpin Session" : "Pin Session") { model.togglePin(s.folder) }.buttonStyle(.quiet)
+                if !kept && !s.resources.isEmpty {
+                    Button("Review Close Session") { model.reviewClose(s) }.buttonStyle(.primary)
                 }
-                if let w = worktree(for: s), w.slimBytes != 0 {
-                    Button { model.reviewSlim(w) } label: {
-                        Text("Slim worktree").font(.system(size: 15)).padding(.horizontal, 6).padding(.vertical, 5)
-                    }
-                    .buttonStyle(.quiet)
-                }
+            }
+            if s.resources.isEmpty {
+                EmptyState(symbol: "checkmark", title: "Nothing running.", message: "This session has no servers, stacks, or devices left.")
+            } else {
+                RowCard(items: s.resources) { resourceRow($0, kept: kept) }
             }
         }
     }
 
-    private func stateBadge(_ s: Session) -> Badge {
-        if s.pinned { return Badge(text: "Pinned · always kept") }
-        let tone: Badge.Style = s.resources.isEmpty ? .neutral : .ended
+    private static func runningNote(_ s: Session) -> String {
+        if s.pinned { return "This session is pinned. Sweeps and Autopilot will leave it running." }
         switch s.state {
-        case .active: return Badge(text: "Active · working now", style: .success)
-        case .idle(let since): return Badge(text: "Idle for " + Fmt.duration(Date().timeIntervalSince(since)), style: tone)
-        case .ended(let since): return Badge(text: since.map { "Session ended " + Fmt.ago($0) } ?? "Session ended", style: tone)
+        case .active: return "This agent is actively working, so sweeps leave these running. Right-click one to stop it. It asks first."
+        case .idle: return "This session is still open, so Stop All Idle leaves it running. Stopping any of these asks first."
+        case .ended: return "Stopping any of these asks first."
+        }
+    }
+
+    private func resourceRow(_ r: Resource, kept: Bool) -> some View {
+        let tip: String = r.command ?? r.cwd.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? r.title
+        return LineRow(symbol: r.kind.symbol, title: r.title,
+                detail: r.link == .weak ? r.detail + " · linked by name or timing" : r.detail, note: r.restartNote,
+                chips: HomeRow.capped(r.ports.map { ":" + String($0) }), value: Fmt.bytes(r.memoryBytes))
+            .accessibilityElement(children: .combine)
+            .overlay(alignment: .trailing) { resourceAction(r, kept: kept) }
+            .contextMenu { Button("Stop…") { model.reviewStop(r) } }   // works for kept sessions too; the preview says why it may not
+            .help(tip)
+    }
+
+    @ViewBuilder private func resourceAction(_ r: Resource, kept: Bool) -> some View {
+        if kept || r.ports.contains(where: model.isProtected(port:)) {
+            Badge(text: "Protected", symbol: "lock.fill")
+        } else {
+            let device = r.kind == .simulator || r.kind == .emulator
+            Button { model.reviewStop(r) } label: { Label(Self.stopLabel(r), systemImage: device ? "power" : "stop.fill") }
+                .buttonStyle(.action)
+                .accessibilityLabel(Self.stopLabel(r) + ", " + r.title)
+        }
+    }
+
+    private func source(_ s: Session, kept: Bool) -> some View {
+        let tree = worktree(for: s)
+        var detail: String = (s.folder as NSString).abbreviatingWithTildeInPath
+        if uncommitted > 0 {
+            detail += " · \(uncommitted) file\(uncommitted == 1 ? "" : "s") changed, not committed. Closing the session leaves changes in place."
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionHeading(title: s.isWorktree ? "Its worktree" : "Its folder")
+            LineRow(symbol: s.isWorktree ? "arrow.triangle.branch" : "folder",
+                    title: s.branch ?? (s.folder as NSString).lastPathComponent, detail: detail,
+                    value: tree?.sizeBytes.map(Fmt.bytes) ?? "")
+                .textSelection(.enabled)
+                .overlay(alignment: .trailing) {
+                    if !kept, let tree, tree.slimBytes != 0 {
+                        Button("Slim Worktree") { model.reviewSlim(tree) }.buttonStyle(.quiet)
+                    }
+                }
+                .rowCard()
         }
     }
 
@@ -155,9 +193,9 @@ struct SessionDetailPage: View {
 
     static func stopLabel(_ r: Resource) -> String {
         switch r.kind {
-        case .server where !r.ports.isEmpty: return "Free port"
-        case .stack: return "Stop stack"
-        case .simulator, .emulator: return "Shut down"
+        case .server where !r.ports.isEmpty: return "Free Port"
+        case .stack: return "Stop Stack"
+        case .simulator, .emulator: return "Shut Down"
         default: return "Stop"
         }
     }

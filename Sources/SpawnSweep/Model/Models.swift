@@ -101,6 +101,8 @@ struct Session: Identifiable, Hashable {
     }
     /// Resources a sweep may stop without asking item by item.
     var sweepable: [Resource] { (pinned || state.isActive) ? [] : resources.filter { $0.link == .strong && !$0.protected } }
+    /// Ended, with something a sweep may stop: the sessions in Home's Idle section.
+    var isFinished: Bool { state.isEnded && !sweepable.isEmpty }
 }
 
 // MARK: - Workspace snapshot (fast scan)
@@ -140,7 +142,7 @@ struct Tunnel: Identifiable, Hashable {
 
 struct Workspace {
     var sessions: [Session] = []
-    /// Running things with no agent session behind them. Never swept in bulk.
+    /// Running things with no agent session behind them. A sweep takes none of them except idle simulators.
     var unattached: [Resource] = []
     var devices: [Device] = []
     var stacks: [Stack] = []
@@ -162,6 +164,25 @@ struct Workspace {
 
     func session(for resource: Resource) -> Session? {
         sessions.first { $0.resources.contains { $0.id == resource.id } }
+    }
+
+    /// Pins and protected ports as `prefs` has them now, by the scanner's rules, so a change counts before the next
+    /// scan lands.
+    func applying(_ prefs: Prefs) -> Workspace {
+        func mark(_ r: Resource) -> Resource {
+            var r = r
+            r.protected = r.ports.contains(where: prefs.protectedPorts.contains)
+            return r
+        }
+        var out = self
+        out.sessions = sessions.map { s in
+            var s = s
+            s.pinned = prefs.pinnedFolders.contains { s.folder.hasPrefix($0) }
+            s.resources = s.resources.map(mark)
+            return s
+        }
+        out.unattached = unattached.map(mark)
+        return out
     }
 }
 

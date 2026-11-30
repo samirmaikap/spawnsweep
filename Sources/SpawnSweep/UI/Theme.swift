@@ -329,22 +329,28 @@ extension PageHeader where Trailing == EmptyView {
 /// Scrollable page body with the standard inset and footer.
 struct PageScroll<Content: View>: View {
     @Environment(AppModel.self) private var model
+    var spacing: CGFloat = 30
+    var footer = true
+    var insets = EdgeInsets(top: 40, leading: 36, bottom: 28, trailing: 36)
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
+            VStack(alignment: .leading, spacing: spacing) {
                 content()
-                Footer()
+                if footer { Footer() }
             }
-            .padding(.horizontal, 36)
-            .padding(.top, 40)
-            .padding(.bottom, 28)
+            .padding(insets)
             .frame(maxWidth: 1180, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.automatic)
     }
+}
+
+extension EdgeInsets {
+    /// Home and the session detail, as in the mockups: clear of the window buttons, closer to the sidebar.
+    static let home = EdgeInsets(top: 60, leading: 22, bottom: 32, trailing: 32)
 }
 
 struct Footer: View {
@@ -685,8 +691,9 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// Secondary actions, and any action on an active session.
 struct QuietButtonStyle: ButtonStyle {
     var destructive = false
+    var large = false
     func makeBody(configuration: Configuration) -> some View {
-        CapsuleLabel(configuration: configuration, ink: destructive ? Theme.roseText : Theme.text, weight: .medium) { _ in
+        CapsuleLabel(configuration: configuration, ink: destructive ? Theme.roseText : Theme.text, weight: .medium, large: large) { _ in
             QuietCapsule(pressed: configuration.isPressed)
         }
     }
@@ -736,6 +743,7 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 extension ButtonStyle where Self == QuietButtonStyle {
     static var quiet: QuietButtonStyle { QuietButtonStyle() }
+    static var quietLarge: QuietButtonStyle { QuietButtonStyle(large: true) }
 }
 extension ButtonStyle where Self == ActionButtonStyle {
     static var action: ActionButtonStyle { ActionButtonStyle() }
@@ -754,7 +762,7 @@ struct BackLink: View {
                 Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                 Text(title)
             }
-            .font(.system(size: 13)).foregroundStyle(Theme.secondary)
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accentText)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

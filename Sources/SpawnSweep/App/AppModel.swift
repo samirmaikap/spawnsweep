@@ -154,7 +154,10 @@ final class AppModel {
     // MARK: - Derived numbers used across pages
 
     var attentionSessions: [Session] { workspace.sessions.filter(\.needsAttention) }
-    var sweepResources: [Resource] { workspace.sessions.flatMap(\.sweepable) }
+    /// What nothing is using right now: Home's Idle section, and what a sweep stops.
+    var idleSet: IdleSet { HomeSections.idleSet(workspace, finished: finishedSessions, idleSims: idleSimulators) }
+    /// What a sweep stops with the rows it ticks by default.
+    var sweepResources: [Resource] { idleSet.resources }
     var reclaimableDisk: Int64 { disk.slimBytes + disk.buildBytes }
     var protectedCount: Int { workspace.sessions.filter { $0.pinned || $0.state.isActive }.count }
 
@@ -220,7 +223,8 @@ final class AppModel {
         }
     }
 
-    /// Drops resources stopped after this scan began, and notes servers something restarted.
+    /// Drops resources stopped after this scan began, notes servers something restarted, and applies current pins and
+    /// protected ports.
     private func annotate(_ ws: Workspace, scanStartedAt: Date) -> Workspace {
         hiddenSince = hiddenSince.filter { $0.value > scanStartedAt }   // a later scan already confirmed these
         stoppedPorts = stoppedPorts.filter { Date().timeIntervalSince($0.value) < 3600 }
@@ -233,13 +237,13 @@ final class AppModel {
             }
             return r
         }
-        var out = ws
-        out.sessions = ws.sessions.compactMap { s in
+        var out = ws.applying(prefs)   // a scan that began before a pin or a protected port changed has the old ones
+        out.sessions = out.sessions.compactMap { s in
             var s = s
             s.resources = s.resources.compactMap { fix($0, owner: s) }
             return s.resources.isEmpty ? nil : s
         }
-        out.unattached = ws.unattached.compactMap { fix($0, owner: nil) }
+        out.unattached = out.unattached.compactMap { fix($0, owner: nil) }
         out.tunnels = ws.tunnels.filter { hiddenSince[$0.resource.id] == nil }
         return out
     }
@@ -331,12 +335,14 @@ final class AppModel {
     func togglePin(_ folder: String) {
         if prefs.pinnedFolders.contains(folder) { prefs.pinnedFolders.removeAll { $0 == folder } }
         else { prefs.pinnedFolders.append(folder) }
+        workspace = workspace.applying(prefs)
         refresh()
     }
 
     func toggleProtected(port: Int) {
         if prefs.protectedPorts.contains(port) { prefs.protectedPorts.removeAll { $0 == port } }
         else { prefs.protectedPorts.append(port) }
+        workspace = workspace.applying(prefs)
         refresh()
     }
 
@@ -392,33 +398,42 @@ final class AppModel {
 
     // MARK: - Previews for every resource-changing action
 
-    func reviewSweep() {
-        let sessions = workspace.sessions.filter { !$0.sweepable.isEmpty }
-        let rs = sessions.flatMap(\.sweepable)
-        let weak = workspace.sessions.filter { !$0.pinned && !$0.state.isActive }
-            .flatMap { $0.resources.filter { $0.link == .weak && !$0.protected } }
+    func reviewSweep() { present(Self.sweepDialog(idleSet)) }
+
+    /// The sweep's preview: what Home's Idle section lists, ticked, plus the weak links of those sessions, unticked.
+    nonisolated static func sweepDialog(_ idle: IdleSet) -> DialogSpec {
+        let rs = idle.sessions.flatMap(\.sweepable)
         func count(_ kinds: Set<ResourceKind>) -> [Resource] { rs.filter { kinds.contains($0.kind) } }
         var items: [DialogItem] = []
         let servers = count([.server]), watchers = count([.watcher, .browser]), stacks = count([.stack])
-        let sims = count([.simulator, .emulator]), tunnels = count([.tunnel])
+        let sims = count([.simulator, .emulator]) + idle.simulators.map(\.resource), tunnels = count([.tunnel])
         if !servers.isEmpty { items.append(DialogItem(id: "server", label: "Dev servers & process groups", detail: "\(servers.count) server\(servers.count == 1 ? "" : "s")")) }
         if !watchers.isEmpty { items.append(DialogItem(id: "watcher", label: "Watchers and headless browsers", detail: "\(watchers.count) process\(watchers.count == 1 ? "" : "es")")) }
         for s in stacks { items.append(DialogItem(id: s.id, label: s.title, detail: "\(s.containerIDs.count) containers")) }
         for d in sims { items.append(DialogItem(id: d.id, label: d.title, detail: "1 device")) }
         if !tunnels.isEmpty { items.append(DialogItem(id: "tunnel", label: "Public tunnels", detail: "\(tunnels.count)")) }
-        // With nothing to sweep the dialog has no action, so a tickable row would lead nowhere.
-        for w in weak where !sessions.isEmpty { items.append(DialogItem(id: w.id, label: w.title, detail: "linked by name or timing", checked: false)) }
-        let n = sessions.count
-        var spec = DialogSpec(title: n == 0 ? "Nothing to put away" : "Put away \(n) session\(n == 1 ? "" : "s")?",
-                              subtitle: n == 0 ? "Every session is active, pinned, or already tidy." : "Stop the resources they started. Keep every line of work.",
-                              items: items,
-                              notes: ["Active and pinned sessions are excluded. Worktrees, source files, and uncommitted changes remain."],
-                              confirmTitle: "Close sessions")
-        spec.activityTitle = "End-of-day sweep · \(n) session\(n == 1 ? "" : "s")"
-        let all = rs + weak
+        for w in idle.weak { items.append(DialogItem(id: w.id, label: w.title, detail: "linked by name or timing", checked: false)) }
+        let n = idle.sessions.count, m = idle.simulators.count
+        var parts: [String] = []
+        if n > 0 { parts.append("\(n) session\(n == 1 ? "" : "s")") }
+        if m > 0 { parts.append("\(m) idle simulator\(m == 1 ? "" : "s")") }
+        let what: String = parts.joined(separator: " and ")
+        let simulatorsOnly = n == 0 && m > 0
+        let title: String = simulatorsOnly ? "Shut down \(what)?" : "Put away \(what)?"
+        let subtitle: String = simulatorsOnly ? "Their apps and data stay." : "Stop the resources they started. Keep every line of work."
+        var spec = DialogSpec(title: title, subtitle: subtitle, items: items,
+                              notes: ["Only what finished sessions left and idle simulators are included. Open, active and pinned sessions keep running. Worktrees, source files, and uncommitted changes remain."],
+                              confirmTitle: simulatorsOnly ? "Shut Down" : "Stop All Idle")
+        spec.activityTitle = "End-of-day sweep · \(what)"
+        let all = idle.all
         spec.action = { chosen in Actions.stopAll(Self.sweepPick(all, chosen: chosen)) }
-        if n == 0 { spec.action = nil; spec.confirmTitle = "Done" }
-        present(spec)
+        if what.isEmpty {
+            spec.title = "Nothing to put away"
+            spec.subtitle = "No finished session has anything left to stop, and no simulator is idle."
+            spec.action = nil
+            spec.confirmTitle = "Done"
+        }
+        return spec
     }
 
     /// What a sweep stops for the ticked rows. A group row stands for strongly linked resources only; a weakly linked
@@ -432,17 +447,26 @@ final class AppModel {
         }
     }
 
+    /// What "Close session" offers: strong links ticked, weak ones unticked, and nothing on a protected port.
+    nonisolated static func closeItems(_ s: Session) -> [DialogItem] {
+        s.resources.filter { !$0.protected }
+            .map { DialogItem(id: $0.id, label: $0.title, detail: Fmt.bytes($0.memoryBytes), checked: $0.link == .strong) }
+    }
+
     func reviewClose(_ s: Session) {
-        let items = s.resources.map { DialogItem(id: $0.id, label: $0.title, detail: Fmt.bytes($0.memoryBytes), checked: $0.link == .strong) }
+        let items = Self.closeItems(s)
         var spec = DialogSpec(title: "Close \(s.project)?",
                               subtitle: "Stop what this session started. Your code and local changes stay in place.",
                               items: items,
                               notes: ["The worktree, source files and uncommitted changes remain. Stopped processes can be relaunched, but their live state can't be restored."],
                               confirmTitle: "Close session")
+        let kept = s.resources.filter(\.protected)
+        if !kept.isEmpty { spec.notes.append("On a protected port, so it keeps running: " + kept.map(\.title).joined(separator: ", ") + ".") }
         if s.state.isActive { spec.warning = "This session is active. Close it in \(s.agent.rawValue) first." ; spec.action = nil; spec.confirmTitle = "OK"; present(spec); return }
         spec.activityTitle = "Closed \(s.project) · \(s.agent.rawValue)"
-        let rs = s.resources
+        let rs = s.resources.filter { !$0.protected }
         spec.action = { chosen in Actions.stopAll(rs.filter { chosen.contains($0.id) }) }
+        if items.isEmpty { spec.action = nil; spec.confirmTitle = "OK" }
         present(spec)
     }
 
