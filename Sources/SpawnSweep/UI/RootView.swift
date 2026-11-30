@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Main window: glass sidebar, page content, and a blurred backdrop under dialogs.
+/// Main window: glass sidebar, page content, and a dimmed backdrop under dialogs.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -31,18 +31,18 @@ struct RootView: View {
                 }
             }
             .background(Canvas())   // behind the sidebar too, so its glass has the glows to pick up
-            // Only while a dialog or the palette is up: even at radius 0 a blur renders the whole window offscreen.
-            .modifier(BlurWhen(isOn: model.dialog != nil || model.paletteOpen))
             .allowsHitTesting(model.dialog == nil && !model.paletteOpen)
 
+            // The page is only dimmed, by a layer that exists while something is open. A modifier that comes and goes
+            // on the page itself would rebuild it, losing its scroll position and state.
             if model.dialog != nil {
-                Color.black.opacity(0.12).ignoresSafeArea()
+                Color.black.opacity(0.22).ignoresSafeArea()
                     .onTapGesture { if case .running = model.dialog?.phase {} else { model.dismissDialog() } }
                 DialogView()
                     .transition(.scale(scale: 0.97).combined(with: .opacity))
             }
             if model.paletteOpen {
-                Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { model.paletteOpen = false }
+                Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { model.paletteOpen = false }
                 CommandPalette()
                     .transition(.opacity)
             }
@@ -240,12 +240,5 @@ struct WindowVisibility: NSViewRepresentable {
         }
 
         deinit { if let token { NotificationCenter.default.removeObserver(token) } }
-    }
-}
-
-private struct BlurWhen: ViewModifier {
-    let isOn: Bool
-    func body(content: Content) -> some View {
-        if isOn { content.blur(radius: 14) } else { content }
     }
 }

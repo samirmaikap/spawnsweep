@@ -44,7 +44,7 @@ enum Theme {
     /// The orange as text or a glyph (links, checkmarks, icons on tints), and its tinted fill.
     static let accentText = Color(hex: Hex.accentText)
     static let accentFill = Color(hex: Hex.accentFill)
-    /// The orange a shade darker, for a link straight on the canvas, where a glow can lie behind it.
+    /// The orange a shade darker, for a link straight on the canvas or on a glass dialog, where something can lie behind it.
     static let linkText = Color(hex: Hex.linkText)
     /// To review.
     static let lilacText = Color(hex: Hex.lilacText)
