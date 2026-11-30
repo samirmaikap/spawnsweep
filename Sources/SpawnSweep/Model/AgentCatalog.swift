@@ -37,11 +37,15 @@ struct AgentTool {
     /// path, and `{json}` for the server definition as one JSON argument: name "spawnsweep", command that path,
     /// args ["--mcp"]. Each is filled in already shell-quoted, so a template puts no quotes around either.
     var mcpCommand: String? = nil
-    /// False until the entry has been checked against the tool itself.
+    /// Whether the tool's data folders may ever be cleaned up. The table below says what earns it.
     var verified = false
 }
 
 /// Every tool's facts live here. Adding a tool is a new `Agent` case and its entry below.
+///
+/// `verified`: claudeCode, claudeApp, claude and codex are marked because their detection already ships in released
+/// SpawnSweep and is covered by self-tests. No new live check was run for them. VS Code, Antigravity and the rest
+/// await a live check on a real install. Plan 4 only cleans data folders of verified tools.
 extension Agent {
     var symbol: String { tool.symbol }
 
@@ -51,22 +55,25 @@ extension Agent {
             return AgentTool(
                 symbol: "asterisk", commands: ["claude"], homeFolders: [".claude"], processNames: ["claude"],
                 dataFolders: [DataFolder(path: ".claude", tier: .keep, note: "Conversation history, settings and project memory.")],
-                mcpCommand: "claude mcp add --scope user spawnsweep -- {exe} --mcp")
+                mcpCommand: "claude mcp add --scope user spawnsweep -- {exe} --mcp",
+                verified: true)
         case .claudeApp:
             return AgentTool(
                 symbol: "bubble.left", appBundles: ["Claude.app"],
                 dataFolders: [DataFolder(path: "Library/Application Support/Claude", tier: .keep,
-                                         note: "Clean up worktrees and caches from Claude › Settings › Storage.")])
+                                         note: "Clean up worktrees and caches from Claude › Settings › Storage.")],
+                verified: true)
         case .claude:
             return AgentTool(symbol: "asterisk", worktreeMarker: "/.claude/worktrees/", branchPrefixes: ["claude/"],
-                             appMadeWorktrees: true)
+                             appMadeWorktrees: true, verified: true)
         case .codex:
             return AgentTool(
                 symbol: "terminal", commands: ["codex"], homeFolders: [".codex"], processNames: ["codex"],
                 worktreeMarker: "/.codex/worktrees/", worktreeHome: ".codex/worktrees", branchPrefixes: ["codex/"],
                 appMadeWorktrees: true,
                 dataFolders: [DataFolder(path: ".codex", tier: .keep, note: "Sessions, memories, worktrees and logs.")],
-                mcpCommand: "codex mcp add spawnsweep -- {exe} --mcp")
+                mcpCommand: "codex mcp add spawnsweep -- {exe} --mcp",
+                verified: true)
         case .cursor:
             return AgentTool(
                 symbol: "cursorarrow", appBundles: ["Cursor.app"], commands: ["cursor-agent"], homeFolders: [".cursor"],
@@ -102,7 +109,7 @@ extension Agent {
                 editorSupportFolder: "Kiro")
         case .gemini:
             return AgentTool(symbol: "terminal", commands: ["gemini"], processNames: ["gemini"],
-                             mcpCommand: "gemini mcp add spawnsweep {exe} --mcp")
+                             mcpCommand: "gemini mcp add --scope user spawnsweep {exe} --mcp")
         case .copilotCLI:
             return AgentTool(
                 symbol: "terminal", commands: ["copilot"], homeFolders: [".copilot"], processNames: ["copilot"],
@@ -142,6 +149,8 @@ enum AgentCatalog {
             for p in t.processNames { assert(names.insert(p).inserted, "\(p) claimed by two tools") }
         }
         assert(!AgentCatalog.tools.contains(.terminal))
+        assert(Agent.allCases.filter { $0.tool.verified } == [.claudeCode, .claudeApp, .claude, .codex],
+               "the verified tools changed; their data folders are what Plan 4 may clean")
         let saved = try! JSONDecoder().decode([Agent].self, from: Data(#"["Claude","Codex","Claude Code"]"#.utf8))
         assert(saved == [.claude, .codex, .claudeCode], "raw values changed; saved state would break")
     }

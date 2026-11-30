@@ -168,8 +168,9 @@ enum Integrations {
     /// Reads no main-actor state: safe to call off the main thread.
     static func installedTools() -> [Agent] { AgentCatalog.tools.filter(isInstalled) }
 
-    /// The terminal command that adds SpawnSweep's MCP server to the tool or, for a tool with none, the command
-    /// that runs the server, to paste into its MCP settings. Only ever shown: another tool's files are never written.
+    /// The terminal command that adds SpawnSweep's MCP server to the tool or, for a tool without an add command of
+    /// its own, the command that runs the server. In that tool's MCP settings the quoted path, without the quotes, is
+    /// the command and `--mcp` the argument. Only ever shown: another tool's files are never written.
     static func mcpCommandText(for a: Agent, exe: String = executablePath) -> String {
         guard let template = a.tool.mcpCommand else { return "\(Shell.quote(exe)) --mcp" }
         let server: [String: Any] = ["name": "spawnsweep", "command": exe, "args": ["--mcp"]]
