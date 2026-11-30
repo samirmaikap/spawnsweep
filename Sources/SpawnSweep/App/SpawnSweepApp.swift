@@ -28,9 +28,9 @@ struct SpawnSweepApp: App {
         Window("SpawnSweep", id: "main") {
             RootView()
                 .environment(model)
+                .preferredColorScheme(.light)
                 .onAppear {
                     model.start()
-                    applyAppearance(model.prefs.appearance)
                     if !model.prefs.onboarded { model.go(.welcome) }
                 }
         }
@@ -46,6 +46,7 @@ struct SpawnSweepApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(model)
+                .preferredColorScheme(.light)
                 .onAppear { model.start() }
         } label: {
             let n = model.attentionSessions.count
@@ -56,13 +57,9 @@ struct SpawnSweepApp: App {
     }
 }
 
-func applyAppearance(_ value: String) {
-    switch value {
-    case "light": NSApp.appearance = NSAppearance(named: .aqua)
-    case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
-    default: NSApp.appearance = nil
-    }
-}
+/// SpawnSweep is light only, whatever macOS is set to. Set on the app, so panels and menus follow too.
+@MainActor
+func forceLightAppearance() { NSApp.appearance = NSAppearance(named: .aqua) }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -71,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: EventHotKeyRef?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        forceLightAppearance()
         registerHotKey()
         model.start()
     }

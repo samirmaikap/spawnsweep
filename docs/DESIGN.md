@@ -4,27 +4,32 @@
 
 **A calm, precise macOS utility that makes a busy development workspace feel under control.**
 
-The interface should feel premium through proportion, spacing, material, and care. Sage green, soft daylight surfaces, and a sculpted moon establish the identity. Detailed resource information stays clear and practical.
+The interface should feel premium through proportion, spacing, material, and care. Warm orange, soft daylight surfaces, and a sculpted moon establish the identity. Detailed resource information stays clear and practical.
 
 Reference mockups (2x PNGs): `~/Downloads/SpawnSweep UI Images/` — 01-sessions … 11-welcome-setup, session-*, worktree-detail, storage-*, resources-*, dialog-*, menu-bar-companion. Mockup data is illustrative; the app shows real data.
 
 ## 1. Color
 
-| Role | Light | Dark |
-|---|---|---|
-| App background | `#F7F9F5` | `#202D25` |
-| Sidebar / secondary surface | `#E6EDE3` | `#2B3B30` |
-| Raised surface | `#FFFFFF` | `#2A392F` |
-| Primary text | `#263A30` | `#E5EEE9` |
-| Secondary text | `#748278` | `#A5B7AB` |
-| Dividers / borders | `#DFE6DB` | `#46594A` |
-| Primary action (emerald) | `#0E9F5B`, top of gradient `#2CC97A` | same |
-| Primary button text | `#0F2418` | `#0F2418` |
-| Primary as text or glyph (links, checkmarks, Active) | `#08703F` | `#5BE3A0` |
+Light only. The window and the menu bar popover always use the light appearance, whatever macOS is set to. There is no dark appearance and no appearance setting.
 
-Use the primary action color for the main next step, enabled switches, and selected controls. Keep large areas neutral. Labels on emerald fills are dark ink, not white: white on this green is only 3.4:1. Whenever the primary appears as text or a small glyph, use the text shade (`Theme.accentText`), which reads at 4.8:1 or more on every surface.
+| Role | Hex |
+|---|---|
+| Background, top / bottom | `#FBF6F0` / `#F6EEE6` |
+| Background glows 1 / 2 / 3 | `#FFD6BC` / `#FFE9C9` / `#F6D3CC` |
+| Primary text | `#3A2A20` |
+| Secondary text | `#6F5A4C` |
+| Dividers / borders | `#EADFD4` |
+| Accent: button fill, white text | `#CC4A0E` |
+| Bright accent: dots and bars, never under text | `#F0661A` |
+| Accent text / accent fill | `#B33F0B` / `#FFE2CC` |
+| Lilac text / fill: to review | `#5B4B9A` / `#EAE4F7` |
+| Keep text / tint: protected, neutral chips | `#6F6258` / `#F2EAE2` |
+| Rose text / fill / button: security | `#9E3527` / `#FBE3DF` / `#B83A2B` |
+| Clay shadow | `#9A6A48` at 18% |
 
-Status: Active = sage tint + dot + "Active" in the primary text shade. Idle = neutral sage badge with elapsed time. Ended with running resources = muted amber badge. Pinned = neutral badge with pin icon. Warning = soft amber surface with explanation. Destructive = system red at the final confirmation. Color always accompanies a label or icon.
+Use the accent for the main next step, enabled switches, and selected controls. Keep large areas neutral. Whenever the orange appears as text or a small glyph, use accent text (`Theme.accentText`). Primary text, secondary text, and white on the accent each read at 4.5:1 or more against the surface they sit on.
+
+Status: Active = neutral tint + dot + "Active" in accent text. Idle = neutral badge with elapsed time. Ended with running resources = orange-tinted badge. Pinned = neutral badge with pin icon. Warning = soft rose surface with explanation. Destructive = system red at the final confirmation. Color always accompanies a label or icon.
 
 ## 2. Typography
 
@@ -48,13 +53,13 @@ Tighter tracking for large headings. Tabular numerals for values. Never shrink t
 
 ## 4. Glass and surfaces
 
-Clay with a light touch of glass. Large cards (panels, heroes) are frosted: about 60% fill over the material, a thin bright rim, and a soft sheen across the top. Small dense tiles stay opaque for steady reading but get the same rim and sheen. A faint emerald glow on the canvas gives the glass color to pick up. Broad, soft, low-contrast shadows. With Reduce Transparency every surface is opaque, with no rim or sheen. Support Increase Contrast.
+Clay with a light touch of glass. Large cards (panels, heroes) are frosted: about 60% fill over the material, a thin bright rim, and a soft sheen across the top. Small dense tiles stay opaque for steady reading but get the same rim and sheen. Soft peach glows on the canvas give the glass color to pick up. Broad, soft, low-contrast shadows. With Reduce Transparency every surface is opaque, with no rim or sheen. Support Increase Contrast.
 
 Radius: popover 20–22, cleanup summary 18–20, content panel 12–14, buttons/inputs 7–9, badges 5–6.
 
 ## 5. The moon motif
 
-Sculpted sage moon, prominent in the session overview, smaller in onboarding and menu bar companion. Decorative only — never a gauge or score.
+Sculpted warm apricot moon, prominent in the session overview, smaller in onboarding and menu bar companion. Decorative only — never a gauge or score.
 
 ## 6. Navigation and page patterns
 
@@ -90,4 +95,4 @@ Calm precision. "2 finished sessions still have resources running." "Your code a
 
 ## Quality standard
 
-Purpose and next action obvious; ownership and protection visible; technical details readable; keyboard navigation and focus; light, dark, reduced transparency, increased contrast; destructive actions explain consequences; empty, loading, error, success and partial-success states designed.
+Purpose and next action obvious; ownership and protection visible; technical details readable; keyboard navigation and focus; light appearance only, reduced transparency, increased contrast; destructive actions explain consequences; empty, loading, error, success and partial-success states designed.

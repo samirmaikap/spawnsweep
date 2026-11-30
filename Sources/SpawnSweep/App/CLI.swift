@@ -165,10 +165,18 @@ extension CLI {
         assert(RuleMode.dryRun.effective(hasPro: true, licensed: true) == .dryRun)
         assert(Fmt.hour(19) == "7 PM" && Fmt.hour(0) == "12 AM" && Fmt.hour(12) == "12 PM")
 
+        // The text and fill pairs of the colour roles stay readable (4.5:1 or more).
+        assert(Theme.contrast(0x3A2A20, 0xFBF6F0) >= 4.5, "text on background")
+        assert(Theme.contrast(0x6F5A4C, 0xFBF6F0) >= 4.5, "secondary text on background")
+        assert(Theme.contrast(0xFFFFFF, 0xCC4A0E) >= 4.5, "white on the orange button")
+        assert(Theme.contrast(0xB33F0B, 0xFFE2CC) >= 4.5, "orange text on orange tint")
+        assert(Theme.contrast(0x5B4B9A, 0xEAE4F7) >= 4.5, "lilac text on lilac tint")
+        assert(Theme.contrast(0x9E3527, 0xFBE3DF) >= 4.5, "rose text on rose tint")
+
         // Prefs: every field survives a round trip (catches a field missing from the tolerant decoder) ...
         var full = Prefs()
         full.devFolders = ["/a"]; full.pinnedFolders = ["/b"]; full.protectedPorts = [3000]; full.retentionDays = 3
-        full.historyDays = 9; full.appearance = "dark"; full.actionableAlerts = false; full.budgetWarnings = false
+        full.historyDays = 9; full.actionableAlerts = false; full.budgetWarnings = false
         full.budgetSimulators = 5; full.budgetWorktreeGB = 77; full.rules = [r]; full.onboarded = true
         full.notifyNewSessions = false; full.notifyNewSimulators = false; full.notifyNewWorktrees = false
         full.claudePaneBannerDismissed = true
@@ -178,7 +186,7 @@ extension CLI {
         assert(try! enc.encode(JSONDecoder().decode(Prefs.self, from: once)) == once, "a Prefs field isn't decoded")
         // ... an old file missing keys keeps what it has, and a rule kind this build doesn't know is skipped.
         let old = try! JSONDecoder().decode(Store.State.self, from: Data(#"""
-            {"prefs":{"devFolders":["/keep"],"rules":[{"name":"ok",\#(kind)},{"name":"future","kind":{"teleport":{}}}]}}
+            {"prefs":{"appearance":"dark","devFolders":["/keep"],"rules":[{"name":"ok",\#(kind)},{"name":"future","kind":{"teleport":{}}}]}}
             """#.utf8))
         assert(old.prefs.devFolders == ["/keep"] && old.prefs.historyDays == 30)
         assert(old.prefs.rules.map(\.name) == ["ok"])

@@ -12,7 +12,6 @@ struct SettingsPage: View {
         @Bindable var model = model
         let custom = model.prefs.devFolders
         let folders = custom.isEmpty ? DiskScanner.defaultDevFolders() : custom
-        let appearance = model.prefs.appearance
 
         PageScroll {
             PageHeader(title: "Make yourself at home.", subtitle: "Small preferences for a quieter development day.")
@@ -29,15 +28,6 @@ struct SettingsPage: View {
                             loginOn = LoginItem.isOn
                             loginRefused = on && !loginOn
                         }))
-                    }
-                    Tile(symbol: "circle.lefthalf.filled", title: "Appearance",
-                         subtitle: appearance == "light" ? "Always light." : appearance == "dark" ? "Always dark." : "Follow your Mac's light and dark appearance.") {
-                        ClayPicker(title: "Appearance",
-                                   selection: Binding(get: { model.prefs.appearance.lowercased() }, set: { v in
-                                       model.prefs.appearance = v
-                                       applyAppearance(v)
-                                   }),
-                                   options: [("system", "System"), ("light", "Light"), ("dark", "Dark")])
                     }
                     Tile(symbol: "command", title: "Command palette", subtitle: "Find a project, port, or session from anywhere.") {
                         Text("⌘ ⇧ L").font(.system(size: 13)).foregroundStyle(Theme.text)

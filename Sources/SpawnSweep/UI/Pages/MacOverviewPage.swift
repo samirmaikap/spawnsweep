@@ -40,7 +40,7 @@ struct MacOverviewPage: View {
 
     // MARK: - Storage
 
-    private static let junkColor = ClayTone.peach.glyph, largeColor = ClayTone.sand.glyph, devColor = ClayTone.sage.glyph
+    private static let junkColor = ClayTone.peach.glyph, largeColor = ClayTone.sand.glyph, devColor = ClayTone.lilac.glyph
     private static let otherColor = Theme.barNeutral, freeColor = Theme.barTrack
 
     private var storageHero: some View {

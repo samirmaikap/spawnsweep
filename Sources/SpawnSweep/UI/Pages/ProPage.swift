@@ -25,22 +25,14 @@ extension DialogSpec {
     }
 }
 
-extension Theme {
-    /// Sage into warm sand: the Pro surfaces, so they stand apart from regular cards.
-    static let proGradient = LinearGradient(
-        colors: [Color(light: 0xDDEBD3, dark: 0x3F5A48), Color(light: 0xF4E9D2, dark: 0x4C4330)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let proGold = Color(light: 0x9A6B1F, dark: 0xE9C98A)
-}
-
 /// Small "PRO" capsule for sidebar items and headings.
 struct ProPill: View {
     var body: some View {
         if Edition.hasPro {
             Text("PRO").font(.system(size: 9.5, weight: .heavy)).tracking(0.8)
-                .foregroundStyle(Theme.proGold)
+                .foregroundStyle(Theme.lilacText)
                 .padding(.horizontal, 6).padding(.vertical, 2.5)
-                .background(Capsule().fill(Theme.amberFill.shadow(.inner(color: Theme.clayHighlight, radius: 1.5, x: 0.5, y: 1))))
+                .background(Capsule().fill(Theme.lilacFill.shadow(.inner(color: Theme.clayHighlight, radius: 1.5, x: 0.5, y: 1))))
                 .accessibilityLabel("Pro")
         }
     }
@@ -56,7 +48,7 @@ struct ProBanner: View {
     var body: some View {
         if Edition.hasPro {
             HStack(alignment: .center, spacing: 20) {
-                IconTile(symbol: "crown.fill", size: 58, tone: ClayTone(fill: Theme.amberFill, glyph: Theme.proGold))
+                IconTile(symbol: "crown.fill", size: 58, tone: .lilac)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) { ProPill(); Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text) }
                     Text(line).font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
@@ -66,7 +58,7 @@ struct ProBanner: View {
             }
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 26, fill: Theme.proGradient)
+            .clay(radius: 26, fill: Theme.heroGradient)
         }
     }
 }
@@ -81,18 +73,18 @@ struct SidebarProCard: View {
             let selected = model.page == .pro
             Button { model.go(.pro) } label: {
                 HStack(spacing: 10) {
-                    IconTile(symbol: "crown.fill", size: 30, tone: ClayTone(fill: Theme.amberFill, glyph: Theme.proGold))
+                    IconTile(symbol: "crown.fill", size: 30, tone: .lilac)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("SpawnSweep Pro").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                         Text(junk > 1_000_000_000 ? "\(Fmt.bytes(junk)) ready to clean" : "Clean up and automate")
-                            .font(.system(size: 11)).foregroundStyle(Theme.proGold).lineLimit(1)
+                            .font(.system(size: 11)).foregroundStyle(Theme.lilacText).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 9)
-                .background(ClayBackground(radius: 16, fill: AnyShapeStyle(Theme.proGradient), glass: false, raised: selected))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.proGold.opacity(selected ? 0.5 : 0.2)))
+                .background(ClayBackground(radius: 16, fill: AnyShapeStyle(Theme.heroGradient), glass: false, raised: selected))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.lilacText.opacity(selected ? 0.5 : 0.2)))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -178,7 +170,7 @@ struct ProPage: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 30, fill: Theme.proGradient)
+        .clay(radius: 30, fill: Theme.heroGradient)
     }
 
     private func valueTile(_ symbol: String, _ tone: ClayTone, _ value: String, _ label: String, _ note: String,

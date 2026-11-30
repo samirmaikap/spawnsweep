@@ -11,72 +11,91 @@ extension NSColor {
 }
 
 extension Color {
-    /// A color that follows light and dark appearance.
-    init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
-        self.init(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(hex: dark, alpha: darkAlpha) : NSColor(hex: light, alpha: lightAlpha)
-        })
-    }
     init(hex: UInt32) { self.init(nsColor: NSColor(hex: hex)) }
 }
 
+/// Light only: every role is one fixed colour.
 enum Theme {
-    static let bg = Color(light: 0xF2F6EF, dark: 0x1C2821)
-    static let sidebar = Color(light: 0xE6EDE3, dark: 0x2B3B30)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x2A392F)
-    static let text = Color(light: 0x263A30, dark: 0xE5EEE9)
-    static let secondary = Color(light: 0x6E7D72, dark: 0xA5B7AB)
-    static let border = Color(light: 0xDFE6DB, dark: 0x46594A)
-    /// Emerald primary. Bright fills take dark ink labels: white on this green is only 3.4:1.
-    static let accent = Color(hex: 0x0E9F5B)
-    static let accentLight = Color(hex: 0x2CC97A)
-    static let onAccent = Color(hex: 0x0F2418)
-    /// The primary as text or a glyph: links, checkmarks, icons on tints. Readable on every surface (4.8:1 or more).
-    static let accentText = Color(light: 0x08703F, dark: 0x5BE3A0)
+    /// The canvas runs from `bg` at the top to `bgBottom`.
+    static let bg = Color(hex: 0xFBF6F0)
+    static let bgBottom = Color(hex: 0xF6EEE6)
+    static let sidebar = Color(hex: 0xF6EEE6)
+    static let surface = Color(hex: 0xFFFFFF)
+    static let text = Color(hex: 0x3A2A20)
+    static let secondary = Color(hex: 0x6F5A4C)
+    static let border = Color(hex: 0xEADFD4)
+    /// Orange primary: button and switch fill. Labels on it are white (4.6:1).
+    static let accent = Color(hex: 0xCC4A0E)
+    /// Brighter orange for dots and bars. Never under text.
+    static let accentBright = Color(hex: 0xF0661A)
+    static let onAccent = Color(hex: 0xFFFFFF)
+    /// The orange as text or a glyph (links, checkmarks, icons on tints), and its tinted fill.
+    static let accentText = Color(hex: 0xB33F0B)
+    static let accentFill = Color(hex: 0xFFE2CC)
+    /// To review.
+    static let lilacText = Color(hex: 0x5B4B9A)
+    static let lilacFill = Color(hex: 0xEAE4F7)
+    /// Protected items and neutral chips: `keepText` on `tint`. `tint` also fills banners and segmented tracks.
+    static let keepText = Color(hex: 0x6F6258)
+    static let tint = Color(hex: 0xF2EAE2)
+    /// Security and warnings; `rose` is the button fill.
+    static let roseText = Color(hex: 0x9E3527)
+    static let roseFill = Color(hex: 0xFBE3DF)
+    static let rose = Color(hex: 0xB83A2B)
 
-    /// Soft sage fill for neutral badges, info banners and segmented tracks.
-    static let tint = Color(light: 0xE7EEE3, dark: 0x33463A)
-    static let tintStrong = Color(light: 0xDCE6D6, dark: 0x3A4F40)
-    static let activeText = Color(light: 0x08703F, dark: 0x5BE3A0)
-    static let amberFill = Color(light: 0xF6E8D9, dark: 0x4A3B26)
-    static let amberText = Color(light: 0x8E5527, dark: 0xEBC395)
-    static let warningFill = Color(light: 0xF5EADF, dark: 0x45382A)
+    static let tintStrong = Color(hex: 0xEADFD4)
+    static let activeText = accentText
+    /// Attention counts and ended sessions.
+    static let amberFill = accentFill
+    static let amberText = accentText
+    static let warningFill = roseFill
     static let destructive = Color(nsColor: .systemRed)
 
     /// Clay depth: a soft colored drop shadow, a bright upper-left edge and a darker lower-right edge.
-    static let clayShadow = Color(light: 0x6F8C74, dark: 0x000000, lightAlpha: 0.22, darkAlpha: 0.45)
-    static let clayHighlight = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.9, darkAlpha: 0.10)
-    static let clayShade = Color(light: 0x5C7A62, dark: 0x000000, lightAlpha: 0.14, darkAlpha: 0.45)
+    static let clayShadow = Color(hex: 0x9A6A48).opacity(0.18)
+    static let clayHighlight = Color.white.opacity(0.9)
+    static let clayShade = Color(hex: 0x9A6A48).opacity(0.14)
     /// Glass on clay: a thin bright rim and a soft sheen across the top of translucent cards.
-    static let glassRim = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.55, darkAlpha: 0.16)
-    static let glassSheen = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.35, darkAlpha: 0.10)
+    static let glassRim = Color.white.opacity(0.55)
+    static let glassSheen = Color.white.opacity(0.35)
+
+    /// Storage bars: the empty track reads as a recessed slot, "everything else" as a solid neutral.
+    static let barTrack = Color(hex: 0x3A2A20).opacity(0.08)
+    static let barNeutral = Color(hex: 0xA48A78)
 
     /// Soft color fields behind the content, so the glass has something to pick up.
-    /// Storage bars: the empty track reads as a recessed slot, "everything else" as a solid neutral.
-    static let barTrack = Color(light: 0xDCE5D6, dark: 0x16211A)
-    static let barNeutral = Color(light: 0x93A697, dark: 0x6F8574)
+    static let glow1 = Color(hex: 0xFFD6BC)
+    static let glow2 = Color(hex: 0xFFE9C9)
+    static let glow3 = Color(hex: 0xF6D3CC)
 
-    static let blobMint = Color(light: 0xD3EBDC, dark: 0x294334)
-    static let blobSky = Color(light: 0xDCE8F4, dark: 0x25384A)
-    static let blobSand = Color(light: 0xF2EAD8, dark: 0x3A3426)
+    static let heroGradient = LinearGradient(colors: [accentFill, bg], startPoint: .topTrailing, endPoint: .bottomLeading)
 
-    static let heroGradient = LinearGradient(
-        colors: [Color(light: 0xD7E6CB, dark: 0x3E5848), Color(light: 0xF1F6EC, dark: 0x2C3D31)],
-        startPoint: .topTrailing, endPoint: .bottomLeading)
+    /// WCAG contrast ratio between two opaque sRGB colours, from 1 to 21.
+    static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        func luminance(_ hex: UInt32) -> Double {
+            let c = [16, 8, 0].map { shift -> Double in
+                let v = Double((hex >> shift) & 0xFF) / 255
+                return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        }
+        let x = luminance(a), y = luminance(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
 }
 
 /// Pastel clay palette for large icons: a fill and a matching glyph color.
+/// The names date from the first palette; each one stands for a colour role.
 struct ClayTone: Equatable {
     let fill: Color
     let glyph: Color
 
-    static let sage = ClayTone(fill: Color(light: 0xDCE9D5, dark: 0x3A5242), glyph: Color(light: 0x4C7A5A, dark: 0xA8D3B4))
-    static let mint = ClayTone(fill: Color(light: 0xD2EDE0, dark: 0x2F5145), glyph: Color(light: 0x357A62, dark: 0x9BDCC4))
-    static let sky = ClayTone(fill: Color(light: 0xD8E6F6, dark: 0x2E4559), glyph: Color(light: 0x3C6A96, dark: 0xA9CBEB))
-    static let sand = ClayTone(fill: Color(light: 0xF2E6CC, dark: 0x4E4532), glyph: Color(light: 0x8A6A2A, dark: 0xE6CC94))
-    static let peach = ClayTone(fill: Color(light: 0xF6DDD1, dark: 0x51392F), glyph: Color(light: 0x9A533C, dark: 0xF0B7A1))
-    static let lilac = ClayTone(fill: Color(light: 0xE4DDF6, dark: 0x41395A), glyph: Color(light: 0x6555A2, dark: 0xC5B8F0))
+    static let mint = ClayTone(fill: Theme.accentFill, glyph: Theme.accentText)
+    static let peach = mint
+    static let lilac = ClayTone(fill: Theme.lilacFill, glyph: Theme.lilacText)
+    static let sage = ClayTone(fill: Theme.tint, glyph: Theme.keepText)
+    static let sky = sage
+    static let sand = sage
 
     /// A tone for common symbols, so the same kind of thing always has the same color.
     static func forSymbol(_ s: String) -> ClayTone {
@@ -102,7 +121,7 @@ extension Page {
         case .junk: return .peach
         case .largeFiles: return .sand
         case .spaceLens: return .sky
-        case .pro: return ClayTone(fill: Theme.amberFill, glyph: Theme.proGold)
+        case .pro: return .lilac
         case .storage, .activity: return .sand
         case .recycle: return .peach
         case .autopilot: return .mint
@@ -186,13 +205,10 @@ extension View {
 struct Canvas: View {
     var body: some View {
         ZStack {
-            Theme.bg
-            RadialGradient(colors: [Theme.blobMint, Theme.blobMint.opacity(0)], center: .topTrailing, startRadius: 0, endRadius: 620)
-            RadialGradient(colors: [Theme.blobSky, Theme.blobSky.opacity(0)], center: .bottomLeading, startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Theme.blobSand.opacity(0.7), Theme.blobSand.opacity(0)], center: UnitPoint(x: 0.75, y: 0.95), startRadius: 0, endRadius: 420)
-            // A faint glow of the primary, so the glass cards have some color to pick up.
-            RadialGradient(colors: [Theme.accent.opacity(0.22), Theme.accent.opacity(0)], center: UnitPoint(x: 0.3, y: 0.18), startRadius: 0, endRadius: 310)
-            RadialGradient(colors: [Theme.accentLight.opacity(0.18), Theme.accentLight.opacity(0)], center: UnitPoint(x: 0.85, y: 0.62), startRadius: 0, endRadius: 260)
+            LinearGradient(colors: [Theme.bg, Theme.bgBottom], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Theme.glow1, Theme.glow1.opacity(0)], center: .topTrailing, startRadius: 0, endRadius: 620)
+            RadialGradient(colors: [Theme.glow2, Theme.glow2.opacity(0)], center: .bottomLeading, startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [Theme.glow3.opacity(0.7), Theme.glow3.opacity(0)], center: UnitPoint(x: 0.75, y: 0.95), startRadius: 0, endRadius: 420)
         }
         .ignoresSafeArea()
     }
@@ -316,7 +332,7 @@ extension Panel where Trailing == EmptyView {
     }
 }
 
-/// Sage clay card used for page heroes and summaries.
+/// Tinted clay card used for page heroes and summaries.
 struct HeroCard<Content: View>: View {
     var padding: CGFloat = 40
     @ViewBuilder var content: () -> Content
@@ -520,7 +536,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, large ? 24 : 16).padding(.vertical, large ? 13 : 8)
             .background {
-                shape.fill(LinearGradient(colors: [Theme.accentLight, Theme.accent], startPoint: .top, endPoint: .bottom)
+                shape.fill(Theme.accent
                     .shadow(.inner(color: .white.opacity(0.35), radius: 3, x: 1, y: 2))
                     .shadow(.inner(color: .black.opacity(0.18), radius: 4, x: -1, y: -2)))
                     .opacity(enabled ? 1 : 0.45)
