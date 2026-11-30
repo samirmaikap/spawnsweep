@@ -27,7 +27,7 @@ struct RootView: View {
                         .transition(.opacity)
                         .id(model.page)
                     // Home has its own search capsule, and a session's buttons sit where the hint would.
-                    if model.page != .home { PaletteHint().padding(.top, 30).padding(.trailing, 32) }
+                    if model.page != .home { PaletteHint().padding(.top, 16).padding(.trailing, 32) }
                 }
             }
             .background(Canvas())   // behind the sidebar too, so its glass has the glows to pick up

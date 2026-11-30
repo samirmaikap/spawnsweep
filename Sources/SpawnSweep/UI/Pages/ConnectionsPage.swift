@@ -21,57 +21,43 @@ struct ConnectionsPage: View {
         let paneOn = panePending ?? Integrations.panePluginEnabled()
 
         PageScroll {
-            PageHeader(title: "Good habits, built in.", subtitle: "Help your agents reuse what exists and put away what they start.")
-
-            Panel(title: "Agent connections") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    ForEach(Array(zip(agents, statuses)), id: \.0) { agent, status in
-                        tile(agent, status)
-                    }
+            PageHeader(title: "Connections", subtitle: "The AI coding tools SpawnSweep knows about on this Mac, and how to connect them.")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
+                ForEach(Array(zip(agents, statuses)), id: \.0) { agent, status in
+                    tile(agent, status)
                 }
             }
+            mcpSection(added: mcpOn)
+            paneSection(on: paneOn)
+        }
+    }
 
-            Panel(title: "SpawnSweep MCP", boxed: true) {
-                HStack(alignment: .top, spacing: 20) {
-                    IconTile(symbol: "point.3.connected.trianglepath.dotted", size: 56)
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Let agents find and reuse a running server before starting another.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                        Text("“Is a dev server already running for this repo?”")
-                            .font(.mono(13)).foregroundStyle(Theme.text)
-                            .padding(.horizontal, 16).padding(.vertical, 14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        HStack(spacing: 10) {
-                            Button("Configure MCP") { configureMCP(added: mcpOn) }.buttonStyle(.primaryLarge)
-                            Chip(text: "Local connection only")
-                            if mcpOn { Badge(text: "Added to Claude Code", style: .success) }
-                        }
-                    }
-                }
+    private func mcpSection(added: Bool) -> some View {
+        Panel(title: "SpawnSweep MCP",
+              subtitle: "Lets agents find and reuse a running server before starting another. Local connection only.", trailing: {
+            if added { Badge(text: "Added to Claude Code", style: .success) }
+        }) {
+            HStack(spacing: 10) {
+                CommandBox(text: Integrations.mcpCommand, onCard: true)
+                Button("Configure MCP") { configureMCP(added: added) }.buttonStyle(.quiet)
             }
+            .padding(.vertical, 6)
+            .rowCard()
+            Footnote(text: "Agents can then ask: “Is a dev server already running for this repo?”")
+        }
+    }
 
-            Panel(title: "Claude Code pane", boxed: true) {
-                HStack(alignment: .top, spacing: 20) {
-                    IconTile(symbol: "moon", size: 56)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("See what's running in a pane beside your Claude chat. A 🌔 with the count sits in Claude's footer; click it, or type /spawnsweep, to open the pane.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 10) {
-                            Toggle("Show in Claude Code", isOn: Binding(get: { paneOn }, set: { setPane($0) }))
-                                .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
-                                .disabled(panePending != nil)
-                            Text(panePending != nil ? "Updating Claude Code…" : paneOn ? "On in Claude Code" : "Off")
-                                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
-                            if panePending != nil { ProgressView().controlSize(.small) }
-                        }
-                        Text("New Claude sessions pick up the change. You can also turn it on or off in Claude, under /plugin.")
-                            .font(.meta).foregroundStyle(Theme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+    private func paneSection(on: Bool) -> some View {
+        Panel(title: "Claude Code pane") {
+            ResourceRow(symbol: "moon", title: panePending != nil ? "Updating Claude Code…" : on ? "On in Claude Code" : "Show in Claude Code",
+                        subtitle: "See what's running in a pane beside your Claude chat. A 🌔 with the count sits in Claude's footer; click it, or type /spawnsweep, to open the pane.") {
+                if panePending != nil { ProgressView().controlSize(.small) }
+                Toggle("Show in Claude Code", isOn: Binding(get: { on }, set: { setPane($0) }))
+                    .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
+                    .disabled(panePending != nil)
             }
+            .rowCard()
+            Footnote(text: "New Claude sessions pick up the change. You can also turn it on or off in Claude, under /plugin.")
         }
     }
 
@@ -93,24 +79,32 @@ struct ConnectionsPage: View {
         case .available(let s): detail = s; connected = false
         case .notFound: detail = "Not found on this Mac"; connected = false
         }
-        return VStack(alignment: .leading, spacing: 0) {
+        let title: String = connected ? "Configure" : status == .notFound ? "Details" : "Connect"
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
-                IconTile(symbol: agent.symbol, size: 52)
+                IconTile(symbol: agent.symbol, size: 38, tone: status == .notFound ? .sage : .mint)
                 Spacer(minLength: 10)
-                if connected { Badge(text: "Connected", style: .success) }
-                else if status == .notFound { Badge(text: "Not found") }
+                badge(agent, status)
             }
-            Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 16)
-            Text(detail).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 5)
-            Spacer(minLength: 14)
-            Button(connected ? "Configure" : status == .notFound ? "Details" : "Connect") { open(agent, status) }
+            Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+            Text(detail).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                .lineLimit(2, reservesSpace: true)   // cards in a row stay the same height
+            Button(title) { open(agent, status) }
                 .buttonStyle(.quiet)
-                .accessibilityLabel("\(connected ? "Configure" : "Connect") \(name)")
+                .accessibilityLabel("\(title) \(name)")
         }
         .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
-        .clay(radius: 22, glass: false)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .clay(radius: 22)
+    }
+
+    /// Connected, or what SpawnSweep can see of a tool that has no connection of its own.
+    private func badge(_ agent: Agent, _ status: Integrations.Status) -> Badge {
+        switch status {
+        case .connected: return Badge(text: "Connected", style: .success)
+        case .available: return Badge(text: agent.tool.tracksSessions ? "Tracked" : "Seen")
+        case .notFound: return Badge(text: "Not found")
+        }
     }
 
     // MARK: - Dialogs
@@ -300,21 +294,36 @@ private struct MCPSetup: View {
     }
 }
 
-/// A command in SF Mono with a copy button.
+/// A command in SF Mono with a copy button: a tinted box in a dialog, or one line on a page's card.
 private struct CommandBox: View {
     let text: String
+    var onCard = false
     @State private var copied = false
 
     var body: some View {
+        if onCard {
+            HStack(spacing: 10) {
+                command.lineLimit(1).truncationMode(.middle).help(text)
+                Spacer(minLength: 0)
+                Button(action: copy) { Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") }
+                    .buttonStyle(.quiet)
+                    .accessibilityLabel(copied ? "Copied" : "Copy command")
+            }
+            .padding(.vertical, 6)
+        } else {
+            box
+        }
+    }
+
+    private var command: some View {
+        Text(text).font(.mono(onCard ? 12 : 11)).foregroundStyle(Theme.text).textSelection(.enabled)
+    }
+
+    private var box: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(text).font(.mono(11)).foregroundStyle(Theme.text).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            command.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                copied = true
-            } label: {
+            Button(action: copy) {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 13)).foregroundStyle(Theme.secondary)
             }
             .buttonStyle(.plain)
@@ -324,6 +333,12 @@ private struct CommandBox: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
     }
 }
 

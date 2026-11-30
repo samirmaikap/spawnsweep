@@ -44,21 +44,24 @@ struct ProBanner: View {
     let title: String
     let line: String
     var button = "Unlock Pro"
+    /// Solid only on a screen with no other main action.
+    var prominent = false
 
     var body: some View {
         if Edition.hasPro {
-            HStack(alignment: .center, spacing: 20) {
-                IconTile(symbol: "crown.fill", size: 58, tone: .lilac)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) { ProPill(); Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text) }
-                    Text(line).font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: 16) {
+                IconTile(symbol: "crown.fill", size: 44, tone: .lilac)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) { ProPill(); Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text) }
+                    Text(line).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
-                Button(button) { model.go(.pro) }.buttonStyle(.primary)
+                Button(button) { model.go(.pro) }
+                    .buttonStyle(prominent ? AnyButtonStyle(PrimaryButtonStyle()) : AnyButtonStyle(QuietButtonStyle()))
             }
-            .padding(22)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 26, tint: Theme.heroTint)
+            .clay(radius: 22, tint: Theme.heroTint)
         }
     }
 }
@@ -100,107 +103,104 @@ struct ProPage: View {
 
     var body: some View {
         let pro = model.license.isPro
-        let junk = model.junk, large = model.largeFiles
-        let measuring = junk.scannedAt == nil || large.scannedAt == nil
         PageScroll {
-            PageHeader(eyebrow: "SpawnSweep Pro", title: pro ? "Pro is on. Thank you." : "Your whole Mac, looked after.",
-                       subtitle: pro ? "Everything below is unlocked on this Mac." : "Everything you use today stays free. Pro cleans the rest of your Mac and lets Autopilot do the work.")
-
+            PageHeader(title: "SpawnSweep Pro",
+                       subtitle: pro ? "Pro is on. Everything below is unlocked on this Mac."
+                                     : "Everything you use today stays free. Pro cleans the rest of your Mac and lets Autopilot do the work.")
             hero(pro: pro)
-
-            Panel(title: "On this Mac right now") {
-                HStack(spacing: 16) {
-                    valueTile("bubbles.and.sparkles", .peach, measuring && junk.totalBytes == 0 ? "…" : Fmt.bytes(junk.totalBytes),
-                              "of junk ready to clean", "Caches, logs, developer caches, Xcode leftovers.") { model.go(.junk) }
-                    valueTile("doc.text.magnifyingglass", .sand, measuring && large.staleBytes == 0 ? "…" : Fmt.bytes(large.staleBytes),
-                              "in files untouched for 6 months", "Big files you can review and send to the Trash.") { model.go(.largeFiles) }
-                    valueTile("sparkles", .mint, "\(model.previewsThisWeek)",
-                              "clean-ups Autopilot only previewed", "In the last week. With Pro, rules can ask or just do them.") { model.go(.autopilot) }
-                }
-            }
-
-            Panel(title: "What Pro adds") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    feature("bubbles.and.sparkles", .peach, "Junk cleaner",
-                            "Caches, logs, npm/Yarn/Gradle caches, Xcode leftovers and old installers. Open apps and IDE history are left alone.")
-                    feature("doc.text.magnifyingglass", .sand, "Large & old files",
-                            "Big files you haven't opened in months, with the reason for each. They go to the Trash, so nothing is lost.")
-                    feature("laptopcomputer", .sky, "Instead of another cleaner",
-                            "Disk, memory and junk in the same calm place as your agent leftovers. One app, one set of safety rules.")
-                    feature("bell.badge", .lilac, "Autopilot asks first",
-                            "A notification when a rule matches. One click opens the preview.")
-                    feature("bolt", .mint, "Autopilot acts on its own",
-                            "Rules stop leftovers and tidy worktrees by themselves, and log a way back for each change.")
-                    feature("clock", .sage, "Rules that run themselves",
-                            "Clean up at the end of the day, battery saver when unplugged, room to breathe when the disk runs low.")
-                }
-            }
-
+            rightNow
+            features
             comparison
-
-            HStack(spacing: 12) {
-                trust("lock.shield", "Same safety: preview first, recycle bin, nothing outside its folder")
-                trust("wifi.slash", "Works offline for weeks between checks")
-                trust("heart", "Supports the free, open-source app")
-            }
-
+            trust
             LicensePanel(compact: true)
         }
     }
 
     private func hero(pro: Bool) -> some View {
         HStack(alignment: .center, spacing: 28) {
-            AppMark(size: 92)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) { ProPill(); Text(pro ? "Unlocked" : "One-time purchase").font(.meta).foregroundStyle(Theme.secondary) }
                 Text(pro ? "Clean, automate, and forget about it." : "One app for agent leftovers and your whole Mac.")
-                    .heading(24).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
-                    if pro {
-                        Button("Open This Mac") { model.go(.mac) }.buttonStyle(.primaryLarge)
-                    } else if let url = License.checkoutURL {
-                        Button("Get SpawnSweep Pro") { NSWorkspace.shared.open(url) }.buttonStyle(.primaryLarge)
-                    } else {
-                        Button("Get SpawnSweep Pro") {}.buttonStyle(.primaryLarge).disabled(true)
-                            .help("Checkout opens when Pro goes on sale.")
-                    }
-                }
+                    .heading(30).fixedSize(horizontal: false, vertical: true)
+                buyButton(pro: pro).padding(.top, 8)
             }
             Spacer(minLength: 0)
+            Moon(size: 130).frame(width: 150)
         }
-        .padding(32)
+        .padding(28)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 30, tint: Theme.heroTint)
+        .clay(radius: 26, tint: Theme.heroTint)
     }
 
-    private func valueTile(_ symbol: String, _ tone: ClayTone, _ value: String, _ label: String, _ note: String,
-                           open: @escaping () -> Void) -> some View {
+    @ViewBuilder private func buyButton(pro: Bool) -> some View {
+        if pro {
+            Button("Open This Mac") { model.go(.mac) }.buttonStyle(.primaryLarge)
+        } else if let url = License.checkoutURL {
+            Button { NSWorkspace.shared.open(url) } label: { Label("Get SpawnSweep Pro", systemImage: "sparkles") }
+                .buttonStyle(.primaryLarge)
+        } else {
+            Button("Get SpawnSweep Pro") {}.buttonStyle(.primaryLarge).disabled(true)
+                .help("Checkout opens when Pro goes on sale.")
+        }
+    }
+
+    private var rightNow: some View {
+        let junk = model.junk, large = model.largeFiles
+        let measuring = junk.scannedAt == nil || large.scannedAt == nil
+        return Panel(title: "On this Mac right now") {
+            HStack(spacing: 16) {
+                valueTile(measuring && junk.totalBytes == 0 ? "…" : Fmt.bytes(junk.totalBytes),
+                          "of junk ready to clean", "Caches, logs, developer caches, Xcode leftovers.") { model.go(.junk) }
+                valueTile(measuring && large.staleBytes == 0 ? "…" : Fmt.bytes(large.staleBytes),
+                          "in files untouched for 6 months", "Big files you can review and send to the Trash.") { model.go(.largeFiles) }
+                valueTile("\(model.previewsThisWeek)",
+                          "clean-ups Autopilot only previewed", "In the last week. With Pro, rules can ask or just do them.") { model.go(.autopilot) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func valueTile(_ value: String, _ label: String, _ note: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 8) {
-                IconTile(symbol: symbol, size: 44, tone: tone)
-                Text(value).font(.system(size: 30)).tracking(-0.6).monospacedDigit().foregroundStyle(Theme.text).padding(.top, 4)
-                Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(value).font(.system(size: 24, weight: .medium)).monospacedDigit().foregroundStyle(Theme.text)
+                Text(label).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(note).font(.system(size: 12)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18)
-            .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
-            .clay(radius: 22, glass: false)
-            .contentShape(Rectangle())
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clay(radius: 18)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
-    private func feature(_ symbol: String, _ tone: ClayTone, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            IconTile(symbol: symbol, size: 48, tone: tone)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                Text(text).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+    private struct Feature: Identifiable {
+        var id: String { title }
+        let symbol: String
+        let title: String
+        let text: String
+    }
+
+    private static let featureList: [Feature] = [
+        Feature(symbol: "bubbles.and.sparkles", title: "Junk cleaner",
+                text: "Caches, logs, npm/Yarn/Gradle caches, Xcode leftovers and old installers. Open apps and IDE history are left alone."),
+        Feature(symbol: "doc.text.magnifyingglass", title: "Large & old files",
+                text: "Big files you haven't opened in months, with the reason for each. They go to the Trash, so nothing is lost."),
+        Feature(symbol: "laptopcomputer", title: "Instead of another cleaner",
+                text: "Disk, memory and junk in the same calm place as your agent leftovers. One app, one set of safety rules."),
+        Feature(symbol: "bell.badge", title: "Autopilot asks first", text: "A notification when a rule matches. One click opens the preview."),
+        Feature(symbol: "bolt", title: "Autopilot acts on its own",
+                text: "Rules stop leftovers and tidy worktrees by themselves, and log a way back for each change."),
+        Feature(symbol: "clock", title: "Rules that run themselves",
+                text: "Clean up at the end of the day, battery saver when unplugged, room to breathe when the disk runs low.")
+    ]
+
+    private var features: some View {
+        Panel(title: "What Pro adds") {
+            RowCard(items: Self.featureList) { ResourceRow(symbol: $0.symbol, title: $0.title, subtitle: $0.text) }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .clay(radius: 22, glass: false)
     }
 
     private var comparison: some View {
@@ -221,21 +221,25 @@ struct ProPage: View {
                     HStack(spacing: 4) { ProPill() }.frame(width: 70)
                 }
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 16).padding(.bottom, 8)
-                ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                    HStack {
-                        Text(row.0).font(.system(size: 13)).foregroundStyle(Theme.text)
-                        Spacer()
-                        mark(row.1).frame(width: 70)
-                        mark(true).frame(width: 70)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(i % 2 == 0 ? Theme.tint.opacity(0.5) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 10)
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    Hairline()
+                    comparisonRow(row.0, free: row.1)
                 }
             }
-            .padding(.vertical, 6)
-            .clayInset(radius: 18, fill: Theme.surface.opacity(0.4))
+            .rowCard()
         }
+    }
+
+    private func comparisonRow(_ title: String, free: Bool) -> some View {
+        HStack {
+            Text(title).font(.system(size: 13)).foregroundStyle(Theme.text)
+            Spacer()
+            mark(free).frame(width: 70)
+            mark(true).frame(width: 70)
+        }
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
     }
 
     private func mark(_ on: Bool) -> some View {
@@ -245,13 +249,11 @@ struct ProPage: View {
             .accessibilityLabel(on ? "Included" : "Not included")
     }
 
-    private func trust(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.activeText)
-            Text(text).font(.system(size: 12)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+    private var trust: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Footnote(text: "Same safety: preview first, recycle bin, nothing outside its folder", symbol: "lock.shield")
+            Footnote(text: "Works offline for weeks between checks", symbol: "wifi.slash")
+            Footnote(text: "Supports the free, open-source app", symbol: "heart")
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .clayInset(radius: 16)
     }
 }

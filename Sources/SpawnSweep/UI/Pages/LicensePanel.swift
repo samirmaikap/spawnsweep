@@ -56,10 +56,11 @@ struct LicensePanel: View {
                         Text(lic.busy ? "Activating…" : "Activate")
                     }
                 }
-                .buttonStyle(.primary)
+                // The Pro page's own button is that screen's main action.
+                .buttonStyle(model.page == .pro ? AnyButtonStyle(QuietButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
                 .disabled(lic.busy || key.isEmpty)
                 Button { if let url = License.checkoutURL { NSWorkspace.shared.open(url) } } label: {
-                    Label("Get a key", systemImage: "cart")
+                    Label("Get a Key", systemImage: "cart")
                 }
                 .buttonStyle(.quiet)
                 .disabled(License.checkoutURL == nil)
@@ -94,10 +95,10 @@ struct LicensePanel: View {
             }
             HStack(spacing: 10) {
                 Button { lic.recheckIfDue(force: true) } label: {
-                    HStack(spacing: 6) { if lic.busy { ProgressView().controlSize(.small) }; Text("Check now") }
+                    HStack(spacing: 6) { if lic.busy { ProgressView().controlSize(.small) }; Text("Check Now") }
                 }
                 .buttonStyle(.quiet).disabled(lic.busy)
-                Button("Remove from this Mac") { lic.deactivate() }
+                Button("Remove from This Mac") { lic.deactivate() }
                     .buttonStyle(QuietButtonStyle(destructive: true)).disabled(lic.busy)
                     .help("Frees this Mac's slot so the license can be used on another Mac.")
             }

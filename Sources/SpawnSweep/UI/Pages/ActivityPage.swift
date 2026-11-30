@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Chronological record of cleanups, dry runs and recoveries, each with the ways back it offers.
+/// Record of cleanups, dry runs and recoveries, newest first by day, each with the ways back it offers.
 struct ActivityPage: View {
     @Environment(AppModel.self) private var model
     @State private var filter: Filter = .all
@@ -17,25 +17,17 @@ struct ActivityPage: View {
         }
 
         PageScroll {
-            PageHeader(title: "A record of every little thing.", subtitle: "See what changed, what was kept, and what can be restored.")
-
-            HStack {
-                ChipTabs(selection: $filter, options: [(.all, "All activity"), (.cleanups, "Cleanups"), (.dryRuns, "Dry runs")])
-                Spacer()
-                Chip(text: "Stored on this Mac")
-            }
-
+            PageHeader(title: "Activity",
+                       subtitle: "What SpawnSweep changed, previewed and restored, with the ways back. Kept for \(model.prefs.historyDays) days on this Mac.")
+            ChipTabs(selection: $filter, options: [(.all, "All Activity"), (.cleanups, "Cleanups"), (.dryRuns, "Dry Runs")])
             if entries.isEmpty {
                 emptyState
             } else {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                        entry(e, last: i == entries.count - 1)
-                    }
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    ForEach(Self.days(entries)) { day(_: $0) }
                 }
             }
-
-            InfoBanner(text: "File removals can be restored during retention. Stopped processes can be relaunched, but their live state cannot be undone.")
+            Footnote(text: "File removals can be restored during retention. Stopped processes can be relaunched, but their live state cannot be undone.")
         }
         .onAppear { model.reloadFiles() }
     }
@@ -54,41 +46,92 @@ struct ActivityPage: View {
         }
     }
 
-    private func entry(_ e: ActivityEntry, last: Bool) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            IconTile(symbol: symbol(e), size: 40)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Fmt.time(e.date)).font(.meta).foregroundStyle(Theme.secondary)
-                Text(e.title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
-                if !e.detail.isEmpty {
-                    Text(e.detail).font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 16)
-            if !e.recovery.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(Array(e.recovery.enumerated()), id: \.offset) { _, r in
-                        Button(r.label) { recover(r, from: e) }.buttonStyle(.quiet)
-                    }
-                }
-            }
+    // MARK: - Days
+
+    struct Day: Identifiable {
+        /// The day's midnight.
+        let id: Date
+        let entries: [ActivityEntry]
+    }
+
+    /// Newest day first, and the newest entry first within it.
+    static func days(_ entries: [ActivityEntry], calendar: Calendar = .current) -> [Day] {
+        let byDay = Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }
+        return byDay.keys.sorted(by: >).map { day in Day(id: day, entries: byDay[day, default: []].sorted { $0.date > $1.date }) }
+    }
+
+    /// "Today", "Yesterday", otherwise "Tuesday, November 24" in the Mac's own words.
+    static func dayTitle(_ day: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) {
+            return "Yesterday"
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 20, glass: false)
-        .padding(.leading, 30)
-        .padding(.bottom, last ? 4 : 16)
-        .background(alignment: .topLeading) {
-            ZStack(alignment: .top) {
-                if !last { Rectangle().fill(Theme.border).frame(width: 1).padding(.top, 8) }
-                Circle().fill(Theme.accent.opacity(e.kind == .dryRun ? 0.4 : 0.7)).frame(width: 9, height: 9).padding(.top, 3)
-            }
-            .frame(width: 9)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .offset(y: 29)   // dot level with the icon; the line still reaches the next entry's dot
-            .accessibilityHidden(true)
+        return day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
+    private func day(_ day: Day) -> some View {
+        Panel(title: Self.dayTitle(day.id)) {
+            RowCard(items: day.entries) { entry($0) }
+        }
+    }
+
+    private func entry(_ e: ActivityEntry) -> some View {
+        let time: String = e.date.formatted(date: .omitted, time: .shortened)
+        return ResourceRow(symbol: symbol(e), title: e.title, subtitle: e.detail.isEmpty ? time : time + " · " + e.detail) {
+            recoveries(e)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Up to two ways back sit on the row. More go in a menu, so they never push the words off it.
+    @ViewBuilder private func recoveries(_ e: ActivityEntry) -> some View {
+        if e.recovery.count > 2 {
+            Menu {
+                ForEach(Array(e.recovery.enumerated()), id: \.offset) { _, r in
+                    Button(Self.menuTitle(r)) { recover(r, from: e) }
+                }
+            } label: {
+                Text("\(e.recovery.count) Ways Back")
+            }
+            .menuStyle(.button).buttonStyle(.quiet).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("\(e.recovery.count) ways back from \(e.title)")
+        } else {
+            ForEach(Array(e.recovery.enumerated()), id: \.offset) { _, r in button(r, from: e) }
+        }
+    }
+
+    @ViewBuilder private func button(_ r: Recovery, from e: ActivityEntry) -> some View {
+        let says: String = Self.menuTitle(r) + ", " + e.title
+        if case .restoreWorktree = r {
+            Button { recover(r, from: e) } label: { Label(Self.buttonTitle(r), systemImage: "arrow.uturn.backward") }
+                .buttonStyle(.action)
+                .accessibilityLabel(says)
+        } else {
+            Button(Self.buttonTitle(r)) { recover(r, from: e) }
+                .buttonStyle(.quiet)
+                .help(Self.menuTitle(r))
+                .accessibilityLabel(says)
+        }
+    }
+
+    private static func buttonTitle(_ r: Recovery) -> String {
+        switch r {
+        case .relaunch: return "Relaunch"
+        case .restoreWorktree: return "Restore"
+        case .reinstallDependencies: return "Reinstall Dependencies"
+        case .bootSimulator: return "Boot Simulator"
+        case .startContainers: return "Start Stack"
+        case .reviewRule: return "Review Rule"
+        }
+    }
+
+    /// The button's words, and what it acts on where that tells two of a kind apart.
+    private static func menuTitle(_ r: Recovery) -> String {
+        switch r {
+        case .relaunch(let command, _): return "Relaunch " + (command.count > 60 ? command.prefix(60) + "…" : command)
+        case .reinstallDependencies(let path): return "Reinstall Dependencies in " + (path as NSString).lastPathComponent
+        default: return buttonTitle(r)
+        }
     }
 
     /// What the entry is about, read from its way back (or its kind when it has none).
