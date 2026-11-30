@@ -39,6 +39,9 @@ struct AgentTool {
     var mcpCommand: String? = nil
     /// Whether the tool's data folders may ever be cleaned up. The table below says what earns it.
     var verified = false
+
+    /// Whether a running process can be traced to this tool, by its own name or the app that started it.
+    var tracksSessions: Bool { !processNames.isEmpty || !appBundles.isEmpty }
 }
 
 /// Every tool's facts live here. Adding a tool is a new `Agent` case and its entry below.
@@ -111,8 +114,9 @@ extension Agent {
             return AgentTool(symbol: "terminal", commands: ["gemini"], processNames: ["gemini"],
                              mcpCommand: "gemini mcp add --scope user spawnsweep {exe} --mcp")
         case .copilotCLI:
+            // No process name: "copilot" is also the AWS Copilot CLI, whose processes must never be claimed or swept.
             return AgentTool(
-                symbol: "terminal", commands: ["copilot"], homeFolders: [".copilot"], processNames: ["copilot"],
+                symbol: "terminal", commands: ["copilot"], homeFolders: [".copilot"],
                 dataFolders: [DataFolder(path: ".copilot", tier: .keep, note: "Sessions, settings and logs.")])
         case .aider:
             return AgentTool(symbol: "terminal", commands: ["aider"], processNames: ["aider"])
