@@ -4,6 +4,7 @@ import SwiftUI
 /// what's affected, what happens, what stays, and a specific confirm button.
 struct DialogView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.reducesTransparency) private var reduceTransparency
 
     var body: some View {
         if let spec = model.dialog {
@@ -24,6 +25,8 @@ struct DialogView: View {
             .padding(34)
             .frame(width: 520)
             .clay(radius: 28)
+            // With Reduce Transparency the card's fill is 85% opaque and the page behind it is sharp: back it solidly.
+            .background { if reduceTransparency { RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.surface) } }
         }
     }
 
@@ -128,7 +131,7 @@ struct DialogView: View {
                 InfoBanner(text: "Anything that couldn't change was left exactly as it was.")
             }
             HStack {
-                Button("View activity") { model.dismissDialog(); model.go(.activity) }.buttonStyle(.link).foregroundStyle(Theme.accentText)
+                Button("View activity") { model.dismissDialog(); model.go(.activity) }.buttonStyle(.link).foregroundStyle(Theme.linkText)
                 Spacer()
                 Button("Done") { model.dismissDialog() }.buttonStyle(.primaryLarge).keyboardShortcut(.defaultAction)
             }

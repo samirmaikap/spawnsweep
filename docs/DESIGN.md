@@ -54,7 +54,7 @@ Tighter tracking for large headings. Tabular numerals for values. Never shrink t
 
 ## 4. Glass and surfaces
 
-Clay with Liquid Glass. Large cards (panels, heroes) are glass with a broad, soft, low-contrast clay shadow under them; hero cards add a warm peach tint. Glass is `glassEffect` on macOS 26 and later, `.regularMaterial` under the fill at 60% on macOS 14 and 15, and solid white at 85% with Reduce Transparency. Never glass inside glass: what sits inside a card or the menu bar popover is solid. Lists are rows on one glass card with hairlines between them; only quick-win, step and tool cards stand in a grid. Soft peach glows on the canvas give the glass color to pick up. Support Increase Contrast.
+Clay with Liquid Glass. Large cards (panels, heroes) are glass with a broad, soft, low-contrast clay shadow under them; hero cards add a warm peach tint. Glass is `glassEffect` on macOS 26 and later, `.regularMaterial` under the fill at 60% on macOS 14 and 15, and solid white at 85% with Reduce Transparency. A dialog or the command palette dims the window with black at 22% and blurs nothing; with Reduce Transparency the dialog card gets a solid backing, so the page can't show through it. Never glass inside glass: what sits inside a card or the menu bar popover is solid. Lists are rows on one glass card with hairlines between them; only quick-win, step and tool cards stand in a grid. Soft peach glows on the canvas give the glass color to pick up. Support Increase Contrast.
 
 Radius: dialog 28, hero card 26, bottom bar 24, list and grid cards 22, stat cards 18, inputs 12. Buttons, badges and chips are capsules.
 
