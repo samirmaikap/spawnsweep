@@ -14,10 +14,9 @@ enum Scanner {
     static let shells: Set<String> = ["zsh", "bash", "sh", "fish", "dash", "login", "tmux", "screen", "disclaimer",
                                       "sandbox-exec", "launchd", "Terminal", "iTerm2", "ghostty", "Warp", "kitty",
                                       "alacritty", "wezterm-gui", "nohup", "env", "script", "sudo"]
-    static let worktreeMarkers: [(String, Agent)] = [
-        ("/.claude/worktrees/", .claude), ("/.codex/worktrees/", .codex),
-        ("/.cursor/worktrees/", .cursor), ("/conductor/workspaces/", .claude)
-    ]
+    static var worktreeMarkers: [(String, Agent)] {
+        AgentCatalog.tools.compactMap { a in a.tool.worktreeMarker.map { ($0, a) } }
+    }
     static let tunnelTools: Set<String> = ["ngrok", "cloudflared", "lt", "bore", "localtunnel", "zrok"]
 
     struct Result {
@@ -108,9 +107,11 @@ enum Scanner {
                 marks[String(root)] = AgentMark(folder: info.folder, agent: info.agent, start: start)
             } else if let m = marks[String(root)] {
                 owner[r.id] = (m.folder, m.agent, .strong)
-            } else if let cwd = r.cwd, let host = hostApp(root, table), case let folder = sessionRoot(cwd), folder != home {
-                // Started by the Claude or Codex app itself: linked weakly, like a worktree, and never remembered in
-                // `marks`, so it can't turn strong after the app quits.
+            } else if let cwd = r.cwd, let host = hostApp(root, table), case let folder = sessionRoot(cwd),
+                      folder.hasPrefix(home + "/") {
+                // Started by an AI tool's app itself: linked weakly, like a worktree, and never remembered in
+                // `marks`, so it can't turn strong after the app quits. Only folders under home: an app's own
+                // headless browser runs in "/", which is no session.
                 owner[r.id] = (folder, host.agent, .weak)
                 hosts[folder] = host
             } else if let cwd = r.cwd, let (folder, agent) = worktreeFolder(cwd) {
@@ -232,24 +233,34 @@ enum Scanner {
         switch name {
         case "claude":
             let fromApp = p.command.contains("stream-json") ||
-                table.ancestors(of: p.pid).contains { table[$0]?.exe.contains("/Applications/Claude.app/") == true }
+                table.ancestors(of: p.pid).contains { matchesBundle(table[$0]?.exe ?? "", "Claude.app") }
             return fromApp ? .claudeApp : .claudeCode
-        case "codex": return p.command.contains("app-server") ? nil : .codex
-        case "cursor-agent": return .cursor
-        case "gemini": return .gemini
-        case "aider": return .aider
-        default: return nil
+        case "codex" where p.command.contains("app-server"): return nil
+        default: return processAgents[name]
         }
     }
 
-    /// Desktop apps that start dev servers themselves, with no agent process in between: the Claude app's preview,
-    /// and the Codex app's one shared app-server, which has no folder, so `agent(of:)` skips it. The app says who
-    /// started the server; the server's own folder says which session it belongs to.
+    private static let processAgents = Dictionary(uniqueKeysWithValues:
+        AgentCatalog.tools.flatMap { a in a.tool.processNames.map { ($0, a) } })
+
+    /// `exe` is part of the app `bundle`, whether it's in /Applications or ~/Applications.
+    static func matchesBundle(_ exe: String, _ bundle: String) -> Bool { exe.contains("/\(bundle)/Contents/") }
+
+    /// Desktop apps that start dev servers with no agent process in between: any catalog tool's app (the Claude app's
+    /// preview, an editor's terminal), and the Codex app's one shared app-server, which has no folder, so `agent(of:)`
+    /// skips it. The nearest such ancestor says who started the server; the server's own folder says which session it
+    /// belongs to. For an app, the pid is its outermost process (the app itself), not a short-lived helper.
     static func hostApp(_ pid: Int32, _ table: ProcessTable) -> (agent: Agent, pid: Int32)? {
-        for a in table.ancestors(of: pid) {
+        let up = table.ancestors(of: pid)
+        func belongs(_ a: Int32, to agent: Agent) -> Bool {
+            agent.tool.appBundles.contains { matchesBundle(table[a]?.exe ?? "", $0) }
+        }
+        for a in up {
             guard let p = table[a] else { continue }
-            if p.exe.hasPrefix("/Applications/Claude.app/Contents/MacOS/") { return (.claudeApp, a) }
             if p.name == "codex" && p.command.contains(" app-server") { return (.codex, a) }
+            if let agent = AgentCatalog.tools.first(where: { belongs(a, to: $0) }) {
+                return (agent, up.last { belongs($0, to: agent) } ?? a)
+            }
         }
         return nil
     }

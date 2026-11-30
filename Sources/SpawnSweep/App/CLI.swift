@@ -202,13 +202,26 @@ extension CLI {
             p(20, 1, "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"), p(21, 20, codex, codex + " -c x=1 app-server"),
             p(22, 21, "/usr/local/bin/npm"), p(23, 22, "/usr/local/bin/node"),
             p(30, 1, "/bin/zsh"), p(31, 30, "/usr/local/bin/codex"), p(32, 31, "/usr/local/bin/node"),
-            p(40, 1, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"), p(41, 40, "/bin/zsh"), p(42, 41, "/usr/local/bin/node")
+            p(40, 1, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"), p(41, 40, "/bin/zsh"), p(42, 41, "/usr/local/bin/node"),
+            p(50, 1, "/Applications/Visual Studio Code.app/Contents/MacOS/Code"),
+            p(51, 50, "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"),
+            p(52, 51, "/bin/zsh"), p(53, 52, "/usr/local/bin/node"),
+            p(60, 1, Shell.home + "/Applications/Antigravity.app/Contents/MacOS/Antigravity"), p(61, 60, "/bin/zsh"), p(62, 61, "/usr/local/bin/node"),
+            p(70, 1, Shell.home + "/Applications/Claude.app/Contents/MacOS/Claude"), p(71, 70, "/usr/local/bin/claude")
         ])
         let claudeHost = Scanner.hostApp(13, fake), codexHost = Scanner.hostApp(23, fake)
         assert(claudeHost?.agent == .claudeApp && claudeHost?.pid == 10, "Claude app preview server not linked")
         assert(codexHost?.agent == .codex && codexHost?.pid == 21, "Codex app server not linked")
         assert(Scanner.hostApp(32, fake) == nil, "a terminal Codex CLI is a live agent, not a host app")
         assert(Scanner.hostApp(42, fake) == nil, "a server started in Terminal belongs to no app")
+        assert(Scanner.hostApp(53, fake)?.agent == .vscode, "VS Code terminal server not linked to VS Code")
+        assert(Scanner.hostApp(62, fake)?.agent == .antigravity, "~/Applications app not matched")
+        assert(Scanner.matchesBundle("/Applications/Claude.app/Contents/MacOS/Claude", "Claude.app"))
+        assert(!Scanner.matchesBundle("/Applications/Claude.app.bak/Contents/MacOS/Claude", "Claude.app"))
+        assert(Scanner.agent(of: proc("/usr/local/bin/opencode", "opencode"), table: table) == .opencode)
+        assert(Scanner.worktreeFolder(Shell.home + "/conductor/workspaces/app/feat/src")?.1 == .conductor)
+        assert(Scanner.worktreeFolder("/w/app/.claude/worktrees/feat/src")?.0 == "/w/app/.claude/worktrees/feat")
+        assert(Scanner.agent(of: fake[71]!, table: fake) == .claudeApp, "Claude app in ~/Applications not recognised")
         // Space Lens scanning: each gathering moon starts hidden, arrives, and fades; the time tile reads sensibly.
         let s0 = GatherMoons.stage(0), sMid = GatherMoons.stage(0.55), sEnd = GatherMoons.stage(0.999)
         assert(s0.opacity == 0 && s0.travel == 0 && sMid.travel == 1 && sMid.opacity == 1 && sEnd.opacity < 0.01)
