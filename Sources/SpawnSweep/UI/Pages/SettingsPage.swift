@@ -8,134 +8,21 @@ struct SettingsPage: View {
     @State private var loginRefused = false
     @State private var notificationsOff = false
 
+    private static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev" }
+
     var body: some View {
-        @Bindable var model = model
-        let custom = model.prefs.devFolders
-        let folders = custom.isEmpty ? DiskScanner.defaultDevFolders() : custom
-
         PageScroll {
-            PageHeader(title: "Make yourself at home.", subtitle: "Small preferences for a quieter development day.")
-
-            if Edition.hasPro { LicensePanel(compact: true) }
-
-            Panel(title: "General") {
-                TileGrid {
-                    Tile(symbol: "power", title: "Launch at login",
-                         subtitle: loginRefused ? "macOS didn't allow it. Check System Settings › General › Login Items."
-                                                : "Keep an eye on leftovers from the menu bar.") {
-                        Switch(label: "Launch at login", isOn: Binding(get: { loginOn }, set: { on in
-                            LoginItem.set(on)
-                            loginOn = LoginItem.isOn
-                            loginRefused = on && !loginOn
-                        }))
-                    }
-                    Tile(symbol: "command", title: "Command palette", subtitle: "Find a project, port, or session from anywhere.") {
-                        Text("⌘ ⇧ L").font(.system(size: 13)).foregroundStyle(Theme.text)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.border))
-                            .accessibilityLabel("Shortcut: Command Shift L")
-                    }
-                }
-            }
-
-            Panel(title: "Safety & privacy") {
-                VStack(spacing: 14) {
-                    TileGrid {
-                        Tile(symbol: "eye", title: "Always preview actions", subtitle: "Review resources before anything is stopped.") {
-                            Badge(text: "Always on", style: .success)
-                        }
-                        Tile(symbol: "pin", title: "Protected list", subtitle: "Pinned sessions and protected ports you've chosen to keep.") {
-                            Button("Manage") { model.go(.safety) }.buttonStyle(.quiet).accessibilityLabel("Manage protected list")
-                        }
-                        Tile(symbol: "clock.arrow.circlepath", title: "Local activity history", subtitle: "Keep an on-device record of actions.") {
-                            ClayPicker(title: "Local activity history", selection: $model.prefs.historyDays,
-                                       options: ([7, 30, 90].contains(model.prefs.historyDays) ? [7, 30, 90] : [7, 30, 90, model.prefs.historyDays].sorted())
-                                           .map { ($0, "\($0) days") })
-                        }
-                    }
-                    // Long content: its own full-width card below the grid.
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(alignment: .top, spacing: 14) {
-                            IconTile(symbol: "folder", size: 40)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Development folders").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-                                Text(custom.isEmpty ? "SpawnSweep looks for repositories in these folders by default."
-                                                    : "SpawnSweep looks for repositories only in the folders you chose.")
-                                    .font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer(minLength: 16)
-                            Button("Add folders") { model.chooseDevFolders() }.buttonStyle(.quiet)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            if folders.isEmpty {
-                                Text("No default folders found. Choose where your projects live.")
-                                    .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                            }
-                            ForEach(folders, id: \.self) { f in
-                                HStack {
-                                    Text((f as NSString).abbreviatingWithTildeInPath).font(.mono(12)).foregroundStyle(Theme.text)
-                                        .textSelection(.enabled)
-                                    Spacer()
-                                    if folders.count > 1 {
-                                        Button { model.removeDevFolder(f) } label: { Image(systemName: "minus.circle") }
-                                            .buttonStyle(.plain).foregroundStyle(Theme.secondary)
-                                            .help("Stop looking in this folder")
-                                            .accessibilityLabel("Remove \((f as NSString).lastPathComponent)")
-                                    }
-                                }
-                            }
-                            if model.diskScanning {
-                                Text("Scanning…").font(.meta).foregroundStyle(Theme.secondary).padding(.top, 4)
-                            }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .clayInset(radius: 14)
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .clay(radius: 20, glass: false)
-                }
-            }
-
-            Panel(title: "Notifications") {
-                if notificationsOff {
-                    HStack(spacing: 12) {
-                        WarningBanner(text: "Notifications are turned off for SpawnSweep in System Settings, so none of these arrive.")
-                        Button("Open System Settings") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.spawnsweep.mac")!)
-                        }.buttonStyle(.quiet)
-                    }
-                }
-                TileGrid {
-                    Tile(symbol: "bell.badge", title: "Actionable alerts", subtitle: "Get a Review or Keep choice when a finished session leaves things running.") {
-                        Switch(label: "Actionable alerts", isOn: $model.prefs.actionableAlerts)
-                    }
-                    Tile(symbol: "gauge.with.dots.needle.67percent", title: "Budget warnings", subtitle: "Know when simulators or worktree storage exceed a budget.") {
-                        Switch(label: "Budget warnings", isOn: $model.prefs.budgetWarnings)
-                    }
-                    Tile(symbol: "square.stack.3d.up", title: "New sessions", subtitle: "Know when Claude Code, Codex, Cursor or another agent starts in a folder.") {
-                        Switch(label: "New sessions", isOn: $model.prefs.notifyNewSessions)
-                    }
-                    Tile(symbol: "iphone", title: "New simulators", subtitle: "Know when a simulator or Android emulator boots.") {
-                        Switch(label: "New simulators", isOn: $model.prefs.notifyNewSimulators)
-                    }
-                    Tile(symbol: "arrow.triangle.branch", title: "New worktrees", subtitle: "Know when a git worktree appears in one of your repos.") {
-                        Switch(label: "New worktrees", isOn: $model.prefs.notifyNewWorktrees)
-                    }
-                }
-            }
-
-            AboutPanel()
-
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.shield")
-                Text(Edition.hasPro ? "Local only. No telemetry. No account required. The only network call checks a Pro license with Dodo Payments."
-                                    : "Local only. No telemetry. No account required. This build makes no network calls.")
-            }
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.secondary)
+            PageHeader(title: "Settings", subtitle: subtitle)
+            // Without Pro the key field is what someone came for; with it, the license sits after the settings.
+            if Edition.hasPro && !model.license.isPro { LicensePanel(compact: true) }
+            general
+            safety
+            notifications
+            if model.license.isPro { LicensePanel(compact: true) }
+            AboutPanel(version: Self.version)
+            Footnote(text: Edition.hasPro ? "Local only. No telemetry. No account required. The only network call checks a Pro license with Dodo Payments."
+                                          : "Local only. No telemetry. No account required. This build makes no network calls.",
+                     symbol: "checkmark.shield")
         }
         .onAppear { loginOn = LoginItem.isOn }
         // Checked again on return from System Settings.
@@ -143,6 +30,123 @@ struct SettingsPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { notificationsOff = await Notifier.shared.notificationsOff() }
         }
+    }
+
+    /// "SpawnSweep 0.3.0 · Pro"
+    private var subtitle: String {
+        let edition: String = model.license.isPro ? "Pro" : Edition.hasPro ? "Free" : "Free edition"
+        return "SpawnSweep " + Self.version + " · " + edition
+    }
+
+    private var general: some View {
+        Panel(title: "General") {
+            VStack(spacing: 0) {
+                loginRow
+                Hairline()
+                SettingRow(symbol: "command", title: "Command palette", subtitle: "Find a project, port, or session from anywhere.") {
+                    Text("⌘⇧L").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Theme.tint, in: Capsule())
+                        .accessibilityLabel("Shortcut: Command Shift L")
+                }
+                Hairline()
+                foldersRow
+            }
+            .rowCard()
+        }
+    }
+
+    private var loginRow: some View {
+        SettingRow(symbol: "power", title: "Launch at login",
+                   subtitle: loginRefused ? "macOS didn't allow it. Check System Settings › General › Login Items."
+                                          : "Keep an eye on leftovers from the menu bar.") {
+            Switch(label: "Launch at login", isOn: Binding(get: { loginOn }, set: { on in
+                LoginItem.set(on)
+                loginOn = LoginItem.isOn
+                loginRefused = on && !loginOn
+            }))
+        }
+    }
+
+    private var foldersRow: some View {
+        let custom = model.prefs.devFolders
+        let folders = custom.isEmpty ? DiskScanner.defaultDevFolders() : custom
+        let list: String = folders.map { ($0 as NSString).abbreviatingWithTildeInPath }.joined(separator: ", ")
+        var line: String = folders.isEmpty ? "No default folders found. Choose where your projects live."
+            : list + ". SpawnSweep looks for repositories here and in agent worktree folders."
+        if model.diskScanning { line += " Scanning…" }
+        return SettingRow(symbol: "folder", title: "Project folders", subtitle: line) {
+            Menu {
+                Button("Add Folders…") { model.chooseDevFolders() }
+                if folders.count > 1 {
+                    Divider()
+                    ForEach(folders, id: \.self) { f in
+                        Button("Stop Looking in " + (f as NSString).abbreviatingWithTildeInPath) { model.removeDevFolder(f) }
+                    }
+                }
+            } label: {
+                Text("Change…")
+            }
+            .menuStyle(.button).buttonStyle(.quiet).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("Change project folders")
+        }
+    }
+
+    private var safety: some View {
+        @Bindable var model = model
+        let days = model.prefs.historyDays
+        let options: [Int] = Set([7, 30, 90, days]).sorted()
+        return Panel(title: "Safety and privacy") {
+            VStack(spacing: 0) {
+                SettingRow(symbol: "eye", title: "Always preview actions", subtitle: "Review resources before anything is stopped.") {
+                    Badge(text: "Always on", style: .success)
+                }
+                Hairline()
+                SettingRow(symbol: "pin", title: "Protected list", subtitle: "Pinned sessions and protected ports you've chosen to keep.") {
+                    Button("Manage") { model.go(.safety) }.buttonStyle(.quiet).accessibilityLabel("Manage protected list")
+                }
+                Hairline()
+                SettingRow(symbol: "clock.arrow.circlepath", title: "Local activity history", subtitle: "Keep an on-device record of actions.") {
+                    ClayPicker(title: "Local activity history", selection: $model.prefs.historyDays,
+                               options: options.map { ($0, "\($0) days") })
+                }
+            }
+            .rowCard()
+        }
+    }
+
+    private var notifications: some View {
+        @Bindable var model = model
+        return Panel(title: "Notifications") {
+            if notificationsOff {
+                HStack(spacing: 12) {
+                    WarningBanner(text: "Notifications are turned off for SpawnSweep in System Settings, so none of these arrive.")
+                    Button("Open System Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.spawnsweep.mac")!)
+                    }.buttonStyle(.quiet)
+                }
+            }
+            VStack(spacing: 0) {
+                toggleRow("bell.badge", "Actionable alerts", "Get a Review or Keep choice when a finished session leaves things running.",
+                          $model.prefs.actionableAlerts)
+                Hairline()
+                toggleRow("gauge.with.dots.needle.67percent", "Budget warnings", "Know when simulators or worktree storage exceed a budget.",
+                          $model.prefs.budgetWarnings)
+                Hairline()
+                toggleRow("square.stack.3d.up", "New sessions", "Know when Claude Code, Codex, Cursor or another agent starts in a folder.",
+                          $model.prefs.notifyNewSessions)
+                Hairline()
+                toggleRow("iphone", "New simulators", "Know when a simulator or Android emulator boots.", $model.prefs.notifyNewSimulators)
+                Hairline()
+                toggleRow("arrow.triangle.branch", "New worktrees", "Know when a git worktree appears in one of your repos.",
+                          $model.prefs.notifyNewWorktrees)
+            }
+            .rowCard()
+        }
+    }
+
+    private func toggleRow(_ symbol: String, _ title: String, _ subtitle: String, _ isOn: Binding<Bool>) -> some View {
+        SettingRow(symbol: symbol, title: title, subtitle: subtitle) { Switch(label: title, isOn: isOn) }
     }
 }
 
@@ -173,81 +177,69 @@ extension AppModel {
     }
 }
 
-// MARK: - Tiles
+// MARK: - Rows
 
 /// Version, source code, and Pro as the way to support the app.
 private struct AboutPanel: View {
     @Environment(AppModel.self) private var model
+    let version: String
 
     var body: some View {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        Panel(title: "About", boxed: true) {
-            HStack(alignment: .center, spacing: 16) {
-                AppMark(size: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("SpawnSweep \(version)").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+        Panel(title: "About") {
+            HStack(spacing: 12) {
+                AppMark(size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SpawnSweep \(version)").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.text)
                     Text(Edition.hasPro ? "Free and open source. Pro unlocks cleaning and automation."
                                         : "Free edition, built from source. SpawnSweep Pro comes with the official download.")
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
+                Spacer(minLength: 20)
                 Button { NSWorkspace.shared.open(License.repoURL) } label: { Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
                     .buttonStyle(.quiet)
                 if !Edition.hasPro {
-                    Button { NSWorkspace.shared.open(URL(string: "https://github.com/samirmaikap/spawnsweep/releases")!) } label: { Label("Official download", systemImage: "arrow.down.circle") }
+                    Button { NSWorkspace.shared.open(URL(string: "https://github.com/samirmaikap/spawnsweep/releases")!) } label: { Label("Official Download", systemImage: "arrow.down.circle") }
                         .buttonStyle(.primary)
                 } else if !model.license.isPro {
-                    // Pro is the one way to support the app.
+                    // Pro is the one way to support the app. Quiet: the key field above has this screen's primary.
                     Button { model.go(.pro) } label: { Label("Get Pro", systemImage: "crown.fill") }
-                        .buttonStyle(.primary)
+                        .buttonStyle(.quiet)
                 }
             }
+            .padding(.vertical, 12)
+            .rowCard()
         }
     }
 }
 
-private struct TileGrid<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14, content: content)
-    }
-}
-
-/// One setting: a clay tile with its icon and control on top, then title and description.
-private struct Tile<Control: View>: View {
+/// One setting on its section's card: icon, name and what it does, and the control at the right.
+private struct SettingRow<Control: View>: View {
     let symbol: String
     let title: String
     let subtitle: String
     @ViewBuilder var control: () -> Control
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top) {
-                IconTile(symbol: symbol, size: 40)
-                Spacer(minLength: 12)
-                control()
+        HStack(spacing: 12) {
+            IconTile(symbol: symbol, size: 32, tone: .sage)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.text)
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, 10)
-            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
-            Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 20)
+            control()
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)   // ponytail: min height evens rows; LazyVGrid won't stretch cells
-        .clay(radius: 20, glass: false)
+        .padding(.vertical, 12)
     }
 }
 
-/// Switch followed by a quiet On/Off label, as in the mockup.
 private struct Switch: View {
     let label: String
     @Binding var isOn: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            Toggle(label, isOn: $isOn).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
-            Text(isOn ? "On" : "Off").font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                .frame(width: 24, alignment: .leading)
-                .accessibilityHidden(true)
-        }
+        Toggle(label, isOn: $isOn).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
     }
 }

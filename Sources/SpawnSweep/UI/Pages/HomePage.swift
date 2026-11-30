@@ -6,7 +6,7 @@ struct HomePage: View {
 
     var body: some View {
         let home = model.homeSections
-        PageScroll(spacing: 22, footer: false, insets: .home) {
+        PageScroll {
             HomeHeader()
             ForEach(model.workspace.tunnels) { TunnelBanner(tunnel: $0) }
             // Plan 1 usage banner goes here
@@ -419,7 +419,7 @@ struct RowCard<Item: Identifiable, Row: View>: View {
     }
 }
 
-private struct Hairline: View {
+struct Hairline: View {
     var body: some View { Rectangle().fill(Theme.border).frame(height: 1) }
 }
 
@@ -437,30 +437,10 @@ private struct LookingForRunning: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeading(title: "Running now", subtitle: "Looking for what's running…")
-            VStack(spacing: 0) {
-                ForEach(0..<3, id: \.self) { i in
-                    if i > 0 { Hairline() }
-                    placeholder(CGFloat(i))
-                }
-            }
-            .rowCard()
+            SkeletonRows()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Looking for what's running…")
-    }
-
-    private func placeholder(_ i: CGFloat) -> some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.tint).frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 8) {
-                SkeletonBlock(width: 150 - i * 18, height: 11)
-                SkeletonBlock(width: 110 + i * 14, height: 10)
-            }
-            Spacer(minLength: 0)
-            SkeletonBlock(width: 56, height: 20)
-            SkeletonBlock(width: 64, height: 11)
-        }
-        .padding(.vertical, 13)
     }
 }
 

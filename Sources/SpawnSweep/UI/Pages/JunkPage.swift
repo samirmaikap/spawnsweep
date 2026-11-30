@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 
+/// This Mac › Junk: what each kind holds, its own preview, and one button for the safe kinds.
 struct JunkPage: View {
     @Environment(AppModel.self) private var model
     private var junk: JunkStore { model.junk }
@@ -15,94 +16,83 @@ struct JunkPage: View {
 
     var body: some View {
         PageScroll {
-            BackLink(title: "This Mac") { model.go(.mac) }.padding(.bottom, -14)
-            PageHeader(title: "Clear the clutter.", subtitle: "Caches, logs, and leftovers your Mac can rebuild.") {
-                Button { open(JunkStore.safeIDs) } label: {
-                    Label("Clean safe junk", systemImage: model.license.isPro ? "sparkles" : "lock.fill")
-                }
-                    .buttonStyle(.primary)
-                    .disabled(junk.scanning || junk.safeBytes == 0)
-            }
+            header
             if !model.license.isPro && model.junk.safeBytes > 0 {
                 ProBanner(title: "\(Fmt.bytes(model.junk.safeBytes)) of junk, ready when you are",
                           line: "Pro clears it with a preview first and leaves open apps and IDE history alone. No second cleaner needed.")
             }
-            hero
             if firstScan {
                 SkeletonRows(count: 6)
             } else if junk.categories.isEmpty {
                 EmptyState(symbol: "sparkles", title: "Nothing to clear.", message: "No caches, logs, or leftovers worth cleaning right now.")
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    ForEach(junk.categories) { tile($0) }
+                VStack(spacing: 0) {
+                    ForEach(junk.categories) { c in
+                        if c.id != junk.categories.first?.id { Hairline() }
+                        row(c)
+                    }
                 }
+                .rowCard()
             }
-            InfoBanner(text: "SpawnSweep only cleans things apps and tools can rebuild. Documents, photos and projects are never touched here.")
-            // Totals differ between cleaners because each counts different things; say what this one counts.
-            InfoBanner(text: "Other cleaners may show a different total. SpawnSweep counts developer caches (npm, Yarn, Gradle, Homebrew) that most skip, and leaves out system caches that need an admin password, Apple's own caches, open apps' caches, and IDE local history.", symbol: "info.circle")
+            notes
+            if !firstScan && !junk.categories.isEmpty { bar }
         }
     }
 
-    private var hero: some View {
-        HeroCard(padding: 32) {
-            HStack(alignment: .center, spacing: 28) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if firstScan {
-                        SkeletonBlock(width: 260, height: 34).padding(.vertical, 4)
-                        Text("Measuring caches, logs, and leftovers…")
-                    } else {
-                        Text("\(Fmt.bytes(junk.totalBytes)) of junk").font(.system(size: 40)).tracking(-1)
-                            .monospacedDigit().foregroundStyle(Theme.text).contentTransition(.numericText())
-                        Text(junk.safeBytes > 0 ? "\(Fmt.bytes(junk.safeBytes)) is safe to clean now. Apps and tools rebuild it as needed."
-                                                : "Nothing rebuildable to clean right now.")
-                    }
-                    HStack(spacing: 12) {
-                        Button("Rescan") { junk.scan() }.buttonStyle(.quiet).disabled(junk.scanning)
-                        Text(junk.scanning ? "Scanning…" : "Updated \(Fmt.ago(junk.scannedAt))").font(.meta)
-                    }
-                    .padding(.top, 6)
-                }
-                .font(.system(size: 14)).foregroundStyle(Theme.secondary)
-                Spacer(minLength: 16)
-                IconTile(symbol: "bubbles.and.sparkles", size: 96, tone: .peach)
+    private var header: some View {
+        // Redrawn on a timer, so "Scanned just now" gets older.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            PageHeader(back: ("This Mac", { model.go(.mac) }), title: "Junk", subtitle: subtitle) {
+                Button { junk.scan() } label: { Label(junk.scanning ? "Scanning…" : "Rescan", systemImage: "arrow.clockwise") }
+                    .buttonStyle(.quietLarge)
+                    .disabled(junk.scanning)
             }
         }
     }
 
-    private func tile(_ c: JunkCategory) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                IconTile(symbol: c.symbol, size: 64, tone: tone(c.id))
-                Spacer(minLength: 10)
-                if !c.unreadable { Badge(text: "\(c.items.count) item\(c.items.count == 1 ? "" : "s")") }
-            }
-            Text(c.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 18)
-            Text(c.unreadable ? "Private" : Fmt.bytes(c.bytes)).font(.system(size: 30)).tracking(-0.6).monospacedDigit()
-                .foregroundStyle(Theme.text).contentTransition(.numericText()).padding(.top, 2)
-            Text(c.note).font(.system(size: 12.5)).foregroundStyle(Theme.secondary)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-            Spacer(minLength: 16)
+    private var subtitle: String {
+        if firstScan { return "Measuring caches, logs, and leftovers…" }
+        let total: String = junk.totalBytes > 0 ? "\(Fmt.bytes(junk.totalBytes)) of caches" : "Caches"
+        let line = total + ", logs and leftovers apps don't clean up."
+        return junk.scanning ? line + " Scanning…" : line + " Scanned \(Fmt.ago(junk.scannedAt))."
+    }
+
+    private func row(_ c: JunkCategory) -> some View {
+        let count: String = "\(c.items.count) item\(c.items.count == 1 ? "" : "s") · "
+        return ResourceRow(symbol: c.symbol, title: c.title, subtitle: (c.unreadable ? "" : count) + c.note,
+                           value: c.unreadable ? "Private" : Fmt.bytes(c.bytes)) {
             if c.unreadable {
                 Button("Open Trash") { NSWorkspace.shared.open(URL(fileURLWithPath: Shell.home + "/.Trash")) }.buttonStyle(.quiet)
             } else {
                 Button(c.id == "trash" ? "Empty Trash" : "Review") { open([c.id]) }
                     .buttonStyle(QuietButtonStyle(destructive: c.id == "trash"))
                     .disabled(junk.scanning)
+                    .accessibilityLabel(c.id == "trash" ? "Empty Trash…" : "Review \(c.title)")
             }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 260, alignment: .topLeading)
-        .clay(radius: 24, glass: false)
     }
 
-    private func tone(_ id: String) -> ClayTone {
-        switch id {
-        case "caches": return .lilac
-        case "dev": return .sky
-        case "xcode": return .sage
-        case "logs": return .sand
-        case "installers": return .mint
-        default: return .peach
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Footnote(text: "SpawnSweep only cleans things apps and tools can rebuild. Documents, photos and projects are never touched here.",
+                     symbol: "checkmark.shield")
+            // Totals differ between cleaners because each counts different things; say what this one counts.
+            Footnote(text: "Other cleaners may show a different total. SpawnSweep counts developer caches (npm, Yarn, Gradle, Homebrew) that most skip, and leaves out system caches that need an admin password, Apple's own caches, open apps' caches, and IDE local history.")
+        }
+    }
+
+    private var bar: some View {
+        let groups = junk.categories.filter { JunkStore.safeIDs.contains($0.id) && $0.bytes > 0 }.count
+        let bytes = Fmt.bytes(junk.safeBytes)
+        let title: String = junk.safeBytes > 0 ? "\(groups) safe group\(groups == 1 ? "" : "s") · \(bytes)"
+                                               : "Nothing rebuildable to clean right now."
+        return BottomBar(title: title, subtitle: "Apps and tools rebuild them as needed. Old installers and Trash stay until you review them.") {
+            Button { open(JunkStore.safeIDs) } label: {
+                Label(junk.safeBytes > 0 ? "Clean \(bytes)" : "Clean", systemImage: model.license.isPro ? "sparkles" : "lock.fill")
+            }
+            .buttonStyle(.primaryLarge)
+            .disabled(junk.scanning || junk.safeBytes == 0)
+            .accessibilityLabel("Clean safe junk")
         }
     }
 }

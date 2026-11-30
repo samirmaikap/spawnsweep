@@ -21,6 +21,8 @@ enum Theme {
         static let bg: UInt32 = 0xFBF6F0, text: UInt32 = 0x3A2A20, secondary: UInt32 = 0x6F5A4C
         static let accent: UInt32 = 0xCC4A0E, onAccent: UInt32 = 0xFFFFFF
         static let accentText: UInt32 = 0xB33F0B, accentFill: UInt32 = 0xFFE2CC
+        static let linkText: UInt32 = 0xA83A09, glowPeach: UInt32 = 0xFFD6BC, glowPink: UInt32 = 0xF6D3CC
+        static let moonLight: UInt32 = 0xFFF7F0, moonProject: UInt32 = 0xF8E6BF, moonNeutral: UInt32 = 0xEFE4DA
         static let lilacText: UInt32 = 0x5B4B9A, lilacFill: UInt32 = 0xEAE4F7
         static let keepText: UInt32 = 0x6F6258, tint: UInt32 = 0xF2EAE2
         static let roseText: UInt32 = 0x9E3527, roseFill: UInt32 = 0xFBE3DF, rose: UInt32 = 0xB83A2B
@@ -42,6 +44,8 @@ enum Theme {
     /// The orange as text or a glyph (links, checkmarks, icons on tints), and its tinted fill.
     static let accentText = Color(hex: Hex.accentText)
     static let accentFill = Color(hex: Hex.accentFill)
+    /// The orange a shade darker, for a link straight on the canvas, where a glow can lie behind it.
+    static let linkText = Color(hex: Hex.linkText)
     /// To review.
     static let lilacText = Color(hex: Hex.lilacText)
     static let lilacFill = Color(hex: Hex.lilacFill)
@@ -72,11 +76,14 @@ enum Theme {
     /// Storage bars: the empty track reads as a recessed slot, "everything else" as a solid neutral.
     static let barTrack = text.opacity(0.08)
     static let barNeutral = Color(hex: 0xA48A78)
+    static let barNeutralLight = Color(hex: 0xC9B4A4)
+    /// Space Lens: the legend dot for projects. The other kinds use the role colours.
+    static let projectDot = Color(hex: 0xB98A2E)
 
     /// Soft color fields behind the content, so the glass has something to pick up.
-    static let glow1 = Color(hex: 0xFFD6BC)
+    static let glow1 = Color(hex: Hex.glowPeach)
     static let glow2 = Color(hex: 0xFFE9C9)
-    static let glow3 = Color(hex: 0xF6D3CC)
+    static let glow3 = Color(hex: Hex.glowPink)
 
     /// The warm tint that marks a hero card, passed as `clay(tint:)`.
     static let heroTint = Color(hex: 0xFF9A55).opacity(0.10)
@@ -124,22 +131,6 @@ struct ClayTone: Equatable {
 }
 
 extension Page {
-    var tone: ClayTone {
-        switch self {
-        case .home, .safety, .welcome: return .sage
-        case .connections: return .sky
-        case .settings: return .lilac
-        case .mac: return .sky
-        case .junk: return .peach
-        case .largeFiles: return .sand
-        case .spaceLens: return .sky
-        case .pro: return .lilac
-        case .storage, .activity: return .sand
-        case .recycle: return .peach
-        case .autopilot: return .mint
-        }
-    }
-
     /// Sidebar groups (§6 order kept within and across groups).
     static let sections: [(String, [Page])] = [
         ("Overview", [.home, .mac]),
@@ -296,49 +287,44 @@ struct Canvas: View {
 
 // MARK: - Page scaffold
 
-/// Page header: a large clay icon for the page, eyebrow, heading, subtitle, optional primary action.
+/// Page header: a plain title, one line of facts and, at the right, the page's actions. A page opened from another
+/// one has the way back above its title.
 struct PageHeader<Trailing: View>: View {
-    var eyebrow: String?
+    var back: (title: String, action: () -> Void)?
     let title: String
     let subtitle: String
     @ViewBuilder var trailing: () -> Trailing
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            IconTile(symbol: model.page.symbol, size: 64, tone: model.page.tone)
-            VStack(alignment: .leading, spacing: 0) {
-                Text((eyebrow ?? model.page.title).uppercased()).font(.system(size: 11, weight: .semibold)).tracking(1.8)
-                    .foregroundStyle(model.page.tone.glyph)
-                    .padding(.bottom, 6)
-                Text(title).heading(30)
-                Text(subtitle).font(.system(size: 14)).foregroundStyle(Theme.secondary).padding(.top, 6)
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let back { BackLink(title: back.title, action: back.action) }
+                Text(title).heading(30).lineLimit(1).truncationMode(.middle).accessibilityAddTraits(.isHeader)
+                Text(subtitle).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 24)
-            trailing()
+            Spacer(minLength: 0)
+            HStack(spacing: 10) { trailing() }.fixedSize()
         }
     }
 }
 
 extension PageHeader where Trailing == EmptyView {
-    init(eyebrow: String? = nil, title: String, subtitle: String) {
-        self.init(eyebrow: eyebrow, title: title, subtitle: subtitle, trailing: { EmptyView() })
+    init(back: (title: String, action: () -> Void)? = nil, title: String, subtitle: String) {
+        self.init(back: back, title: title, subtitle: subtitle, trailing: { EmptyView() })
     }
 }
 
-/// Scrollable page body with the standard inset and footer.
+/// Scrollable page body with the standard inset.
 struct PageScroll<Content: View>: View {
-    @Environment(AppModel.self) private var model
-    var spacing: CGFloat = 30
-    var footer = true
-    var insets = EdgeInsets(top: 40, leading: 36, bottom: 28, trailing: 36)
+    var spacing: CGFloat = 22
+    var insets = EdgeInsets.home
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) {
                 content()
-                if footer { Footer() }
             }
             .padding(insets)
             .frame(maxWidth: 1180, alignment: .leading)
@@ -349,85 +335,55 @@ struct PageScroll<Content: View>: View {
 }
 
 extension EdgeInsets {
-    /// Home and the session detail, as in the mockups: clear of the window buttons, closer to the sidebar.
+    /// Every page's inset, as in the mockups: clear of the window buttons, closer to the sidebar.
     static let home = EdgeInsets(top: 60, leading: 22, bottom: 32, trailing: 32)
-}
-
-struct Footer: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        HStack {
-            TimelineView(.periodic(from: .now, by: 5)) { _ in
-                Text(model.scanning ? "Scanning…" : "Updated \(Fmt.ago(model.workspace.scannedAt))")
-            }
-            Button("Rescan") { model.refresh(withStats: true); model.refreshDisk() }
-                .buttonStyle(.link).foregroundStyle(Theme.accentText)
-            Spacer()
-            Button("Welcome & setup") { model.go(.welcome) }.buttonStyle(.plain)
-        }
-        .font(.meta)
-        .foregroundStyle(Theme.secondary)
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .clayInset(radius: 14, fill: Theme.tint.opacity(0.6))
-    }
 }
 
 // MARK: - Surfaces (Design guidelines §4)
 
-/// Content section: a glass clay card with an optional title row.
-/// A titled section: heading and content straight on the page, because what's inside is usually clay tiles,
-/// and a card around cards looks heavy. An untitled Panel is a single clay card. `boxed: true` keeps the card
-/// for a titled section whose content isn't tiles (a form, a chart, a paragraph with a button).
+/// A titled section: heading, a line about it and an action straight on the page, and the content under them.
+/// An untitled Panel is a single glass card. `boxed: true` keeps the card for a titled section whose content isn't
+/// a card itself (a form, say).
 struct Panel<Content: View, Trailing: View>: View {
     var title: String?
+    var subtitle = ""
     var boxed: Bool?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         if boxed ?? (title == nil) {
-            VStack(alignment: .leading, spacing: 16) {
-                if let title { header(title, size: 16) }
-                content()
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 26)
+            section.padding(18).clay(radius: 22)
         } else {
-            VStack(alignment: .leading, spacing: 14) {
-                if let title { header(title, size: 18) }
-                content()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            section
         }
     }
 
-    private func header(_ title: String, size: CGFloat) -> some View {
-        HStack {
-            Text(title).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.text)
-            Spacer()
-            trailing()
+    private var section: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let title { SectionHeading(title: title, subtitle: subtitle, trailing: trailing) }
+            content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 extension Panel where Trailing == EmptyView {
-    init(title: String? = nil, boxed: Bool? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.init(title: title, boxed: boxed, trailing: { EmptyView() }, content: content)
+    init(title: String? = nil, subtitle: String = "", boxed: Bool? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: title, subtitle: subtitle, boxed: boxed, trailing: { EmptyView() }, content: content)
     }
 }
 
 /// Tinted clay card used for page heroes and summaries.
 struct HeroCard<Content: View>: View {
-    var padding: CGFloat = 40
+    var padding: CGFloat = 28
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 30, tint: Theme.heroTint)
+            .clay(radius: 26, tint: Theme.heroTint)
     }
 }
 
@@ -534,19 +490,9 @@ extension Session {
     }
 }
 
-// MARK: - Tiles (lists render as card grids)
+// MARK: - Rows (lists are rows on one glass card)
 
-enum RowLayout { case row, tile }
-
-private struct RowLayoutKey: EnvironmentKey { static let defaultValue = RowLayout.row }
-extension EnvironmentValues {
-    var rowLayout: RowLayout {
-        get { self[RowLayoutKey.self] }
-        set { self[RowLayoutKey.self] = newValue }
-    }
-}
-
-/// Icon → name → context → value → action (§7). Inside a RowList it renders as a clay tile.
+/// Tile → name and context → value → action (§7).
 struct ResourceRow<Action: View>: View {
     let symbol: String
     let title: String
@@ -554,83 +500,126 @@ struct ResourceRow<Action: View>: View {
     var value: String?
     var valueCaption: String?
     var monoTitle = false
+    var tone = ClayTone.sage
+    /// An app's own icon, in place of the symbol.
+    var image: NSImage?
+    /// A badge after the name.
+    var tag: AnyView?
     @ViewBuilder var action: () -> Action
-    @Environment(\.rowLayout) private var layout
 
     var body: some View {
-        if layout == .tile { tile } else { row }
-    }
-
-    private var row: some View {
-        HStack(spacing: 14) {
-            IconTile(symbol: symbol, size: 40)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(monoTitle ? .mono(14) : .system(size: 14, weight: .medium)).foregroundStyle(Theme.text)
-                    .lineLimit(1).truncationMode(.middle)
-                if !subtitle.isEmpty {
-                    Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondary).lineLimit(2)
-                }
-            }
-            Spacer(minLength: 16)
-            if let value {
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(value).font(.system(size: 15)).monospacedDigit().foregroundStyle(Theme.text)
-                    if let valueCaption { Text(valueCaption).font(.meta).foregroundStyle(Theme.secondary) }
-                }
-            }
+        HStack(spacing: 12) {
+            icon
+            text
+            Spacer(minLength: 0)
+            if let value { figure(value) }
             action()
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
     }
 
-    private var tile: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                IconTile(symbol: symbol, size: 50)
-                Spacer(minLength: 10)
-                if let value {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(value).font(.system(size: 20)).tracking(-0.3).monospacedDigit().foregroundStyle(Theme.text)
-                        if let valueCaption { Text(valueCaption).font(.system(size: 11)).foregroundStyle(Theme.secondary) }
-                    }
-                }
-            }
-            Text(title).font(monoTitle ? .mono(14) : .system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                .lineLimit(2).truncationMode(.middle)
-                .padding(.top, 16)
-            if !subtitle.isEmpty {
-                Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
-            }
-            Spacer(minLength: 14)
-            HStack { action(); Spacer(minLength: 0) }
+    @ViewBuilder private var icon: some View {
+        if let image {
+            Image(nsImage: image).resizable().frame(width: 34, height: 34).accessibilityHidden(true)
+        } else {
+            IconTile(symbol: symbol, size: 34, tone: tone)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
-        .clay(radius: 22, glass: false)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 7) {
+                Text(title).font(monoTitle ? .mono(14) : .system(size: 14, weight: .medium)).foregroundStyle(Theme.text)
+                    .lineLimit(2).truncationMode(.middle)
+                if let tag { tag.fixedSize() }
+            }
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    .lineLimit(3).truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func figure(_ value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(value).font(.system(size: 13.5, weight: .medium)).monospacedDigit().foregroundStyle(Theme.text)
+            if let valueCaption { Text(valueCaption).font(.system(size: 11)).foregroundStyle(Theme.secondary) }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .frame(minWidth: 64, alignment: .trailing)
     }
 }
 
 extension ResourceRow where Action == EmptyView {
-    init(symbol: String, title: String, subtitle: String = "", value: String? = nil, valueCaption: String? = nil) {
-        self.init(symbol: symbol, title: title, subtitle: subtitle, value: value, valueCaption: valueCaption, action: { EmptyView() })
+    init(symbol: String, title: String, subtitle: String = "", value: String? = nil, valueCaption: String? = nil,
+         tone: ClayTone = .sage, tag: AnyView? = nil) {
+        self.init(symbol: symbol, title: title, subtitle: subtitle, value: value, valueCaption: valueCaption,
+                  tone: tone, tag: tag, action: { EmptyView() })
     }
 }
 
-/// A collection shown as a grid of clay tiles (no plain lists, by design).
+/// A collection shown as rows on one glass card.
 struct RowList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     @ViewBuilder var row: (Item) -> Row
 
-    private let columns = [GridItem(.adaptive(minimum: 236, maximum: 420), spacing: 16, alignment: .top)]
+    var body: some View { RowCard(items: items, row: row) }
+}
+
+/// A tick box, drawn the same in every list.
+struct CheckBox: View {
+    let on: Bool
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-            ForEach(items) { item in
-                row(item).environment(\.rowLayout, .tile)
+        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        shape.fill(on ? Theme.accent : Color.clear)
+            .overlay(shape.strokeBorder(on ? Color.clear : Theme.secondary.opacity(0.6), lineWidth: 1.5))
+            .overlay {
+                if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.onAccent) }
             }
+            .frame(width: 18, height: 18)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What the ticked or safe items add up to, and the page's one main action on them.
+struct BottomBar<Actions: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            HStack(spacing: 10) { actions() }.fixedSize()
         }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+        .clay(radius: 24)
+    }
+}
+
+/// A quiet line under a section, straight on the page.
+struct Footnote: View {
+    let text: String
+    var symbol = "info.circle"
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Theme.secondary)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -716,10 +705,11 @@ private struct QuietCapsule: View {
     }
 }
 
-/// Stop, Shut Down and Stop All Idle: orange-tinted, always with an icon.
+/// Row actions that change something, such as Stop, Restore and Slim: orange-tinted, always with an icon.
 struct ActionButtonStyle: ButtonStyle {
+    var large = false
     func makeBody(configuration: Configuration) -> some View {
-        CapsuleLabel(configuration: configuration, ink: Theme.accentText) { _ in
+        CapsuleLabel(configuration: configuration, ink: Theme.accentText, large: large) { _ in
             Capsule().fill(Theme.accentFill)
                 .overlay(Capsule().fill(Theme.accentBright.opacity(configuration.isPressed ? 0.15 : 0)))
                 .overlay(Capsule().strokeBorder(Theme.accentBright.opacity(0.35), lineWidth: 1))
@@ -749,6 +739,7 @@ extension ButtonStyle where Self == QuietButtonStyle {
 }
 extension ButtonStyle where Self == ActionButtonStyle {
     static var action: ActionButtonStyle { ActionButtonStyle() }
+    static var actionLarge: ActionButtonStyle { ActionButtonStyle(large: true) }
 }
 extension ButtonStyle where Self == DangerButtonStyle {
     static var danger: DangerButtonStyle { DangerButtonStyle() }
@@ -764,7 +755,7 @@ struct BackLink: View {
                 Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                 Text(title)
             }
-            .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accentText)
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.linkText)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -780,7 +771,7 @@ struct NavLink: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) { Text(title); Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accentText)
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.linkText)
         }
         .buttonStyle(.plain)
     }
@@ -843,43 +834,49 @@ struct SessionStatTile<Content: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 22, glass: false)
+        .clay(radius: 22)
     }
 }
 
-/// Segmented clay control: a pressed-in track with the selected segment raised.
+/// A row of capsule chips, one of them chosen. A filter is tinted; a setting's choice (`solid`) is filled.
 struct ChipTabs<T: Hashable>: View {
     @Binding var selection: T
     let options: [(T, String)]
+    var solid = false
+
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options, id: \.0) { value, label in
-                let on = selection == value
-                Button { withAnimation(.easeOut(duration: 0.18)) { selection = value } } label: {
-                    Text(label)
-                        .font(.system(size: 13, weight: on ? .semibold : .medium))
-                        .foregroundStyle(on ? Theme.text : Theme.secondary)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background {
-                            if on {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(Theme.surface.shadow(.inner(color: Theme.clayHighlight, radius: 3, x: 1, y: 2)))
-                                    .shadow(color: Theme.clayShadow, radius: 6, y: 3)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        // Scrolls only where the chips don't fit, such as a narrow window with long names.
+        ViewThatFits(in: .horizontal) {
+            chips
+            ScrollView(.horizontal, showsIndicators: false) { chips }
         }
-        .padding(4)
-        .clayInset(radius: 14)
+    }
+
+    private var chips: some View {
+        HStack(spacing: 8) {
+            ForEach(options, id: \.0) { value, label in chip(value, label) }
+        }
         .fixedSize()
+    }
+
+    private func chip(_ value: T, _ label: String) -> some View {
+        let on = selection == value
+        let ink: Color = !on ? Theme.text : solid ? Theme.onAccent : Theme.accentText
+        let fill: Color = !on ? Theme.tint : solid ? Theme.accent : Theme.accentFill
+        return Button { withAnimation(.easeOut(duration: 0.18)) { selection = value } } label: {
+            Text(label)
+                .font(.system(size: 12.5, weight: on ? .semibold : .medium))
+                .foregroundStyle(ink)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// Dropdown in the clay style: a raised pill showing the current value. The menu that opens stays native,
+/// Dropdown as a quiet capsule showing the current value. The menu that opens stays native,
 /// with a checkmark on the current choice.
 struct ClayPicker<T: Hashable>: View {
     let title: String
@@ -896,20 +893,15 @@ struct ClayPicker<T: Hashable>: View {
             .pickerStyle(.inline).labelsHidden()
         } label: {
             HStack(spacing: 8) {
-                Text(current).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(current).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
                 if fullWidth { Spacer(minLength: 8) }
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.secondary)
             }
-            .padding(.horizontal, 13).padding(.vertical, 7)
+            .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
             .accessibilityElement(children: .combine)   // one control for VoiceOver, not text + chevron
-            .background {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Theme.surface.shadow(.inner(color: Theme.clayHighlight, radius: 3, x: 1, y: 2))
-                                       .shadow(.inner(color: Theme.clayShade, radius: 4, x: -1, y: -2)))
-                    .shadow(color: Theme.clayShadow.opacity(0.8), radius: 6, y: 3)
-            }
-            .contentShape(Rectangle())
+            .background { QuietCapsule(pressed: false) }
+            .contentShape(Capsule())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize(horizontal: !fullWidth, vertical: true)
@@ -943,16 +935,6 @@ struct ShowMoreButton: View {
     }
 }
 
-/// Small pill used for chips like "localhost" or "1.8 GB".
-struct Chip: View {
-    let text: String
-    var body: some View {
-        Text(text).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.secondary)
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Capsule().fill(Theme.tint.shadow(.inner(color: Theme.clayShade, radius: 2, x: 1, y: 1))))
-    }
-}
-
 /// Loading placeholder: the shape of what's coming, no looping animation (§9).
 struct SkeletonBlock: View {
     var width: CGFloat?
@@ -964,24 +946,34 @@ struct SkeletonBlock: View {
     }
 }
 
+/// Rows of what's coming, on their card.
 struct SkeletonRows: View {
     var count = 3
-    private let columns = [GridItem(.adaptive(minimum: 236, maximum: 420), spacing: 16)]
+
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+        VStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
-                VStack(alignment: .leading, spacing: 12) {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.tint).frame(width: 50, height: 50)
-                    SkeletonBlock(width: 150 - CGFloat(i * 16), height: 13)
-                    SkeletonBlock(width: 190 - CGFloat(i * 20), height: 11)
-                }
-                .padding(18)
-                .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                .clay(radius: 22, glass: false)
+                if i > 0 { Hairline() }
+                placeholder(CGFloat(i % 3))
             }
         }
+        .rowCard()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading")
+    }
+
+    private func placeholder(_ i: CGFloat) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.tint).frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 8) {
+                SkeletonBlock(width: 150 - i * 18, height: 11)
+                SkeletonBlock(width: 110 + i * 14, height: 10)
+            }
+            Spacer(minLength: 0)
+            SkeletonBlock(width: 56, height: 20)
+            SkeletonBlock(width: 64, height: 11)
+        }
+        .padding(.vertical, 13)
     }
 }
 
@@ -991,14 +983,16 @@ struct EmptyState: View {
     let title: String
     let message: String
     var body: some View {
-        VStack(spacing: 12) {
-            IconTile(symbol: symbol, size: 64)
-            Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 6)
-            Text(message).font(.system(size: 13)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+        VStack(spacing: 8) {
+            IconTile(symbol: symbol, size: 44)
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 4)
+            Text(message).font(.system(size: 12.5)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 30)
-        .clayInset(radius: 24, fill: Theme.tint.opacity(0.45))   // a quiet recess, not another card
+        .padding(.horizontal, 18).padding(.vertical, 26)
+        .clay(radius: 22)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -3,105 +3,127 @@ import SwiftUI
 /// Public tunnels, environment-file locations (never contents), and what's protected.
 struct SafetyPage: View {
     @Environment(AppModel.self) private var model
-    private let grid = [GridItem(.adaptive(minimum: 236, maximum: 420), spacing: 16, alignment: .top)]
 
     var body: some View {
-        let tunnels = model.workspace.tunnels
-        let env = model.disk.envCopies
-        let copies = env.reduce(0) { $0 + $1.files.count }
-        let worktrees = env.reduce(0) { $0 + $1.worktrees }
-        let folders = model.prefs.pinnedFolders
-        let ports = model.prefs.protectedPorts.sorted()
-
         PageScroll {
-            PageHeader(title: "Nothing left exposed.", subtitle: "A clear view of public tunnels and environment-file copies.")
+            PageHeader(title: "Safety", subtitle: "Things that expose your work, and the things you've told SpawnSweep to keep.")
+            tunnelsSection
+            secretsSection
+            protectedSection
+            Footnote(text: "Only file locations and counts appear here. Secret values are never shown.", symbol: "checkmark.shield")
+        }
+    }
 
-            if !tunnels.isEmpty {
-                WarningBanner(text: "\(tunnels.count) public tunnel\(tunnels.count == 1 ? " is" : "s are") still exposing a development server.")
-            }
+    // MARK: - Tunnels
 
-            Panel(title: "Public tunnels") {
-                if tunnels.isEmpty {
-                    EmptyState(symbol: "antenna.radiowaves.left.and.right", title: "No public tunnels.",
-                               message: "Nothing on this Mac is shared through ngrok, cloudflared or a similar tool right now.")
-                } else {
-                    RowList(items: tunnels) { t in
-                        ResourceRow(symbol: "antenna.radiowaves.left.and.right",
-                                    title: "\(t.tool) → " + (t.targetPort.map { "localhost:\($0)" } ?? "unknown port"),
-                                    subtitle: context(t)) {
-                            Badge(text: "Public", style: .warning)
-                            Button("Review") { model.reviewStop(t.resource) }.buttonStyle(.quiet)
-                                .accessibilityLabel("Review \(t.tool) tunnel")
-                        }
-                    }
-                }
-            }
-
-            Panel(title: "Environment copies") {
-                if env.isEmpty {
-                    if model.disk.scannedAt == nil {
-                        EmptyState(symbol: "magnifyingglass", title: "Looking through worktrees…",
-                                   message: "Environment-file copies appear here when the storage scan finishes.")
-                    } else {
-                        EmptyState(symbol: "lock.doc", title: "No environment copies.",
-                                   message: "No worktree in your development folders has its own .env file.")
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 18) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("\(copies) cop\(copies == 1 ? "y" : "ies")")
-                                    .font(.system(size: 30)).tracking(-0.6).monospacedDigit().foregroundStyle(Theme.text)
-                                Text("Across \(worktrees) worktree\(worktrees == 1 ? "" : "s") in \(env.count) project\(env.count == 1 ? "" : "s").")
-                                    .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                            }
-                            Spacer()
-                            Button("Review copies") {
-                                showFiles(env.flatMap(\.files), worktrees: worktrees, project: nil)
-                            }
-                            .buttonStyle(.quiet)
-                        }
-                        LazyVGrid(columns: grid, alignment: .leading, spacing: 16) {
-                            ForEach(Array(env.enumerated()), id: \.offset) { _, g in
-                                ResourceRow(symbol: "lock.doc", title: g.repo,
-                                            subtitle: "\(g.files.count) cop\(g.files.count == 1 ? "y" : "ies") · \(g.worktrees) worktree\(g.worktrees == 1 ? "" : "s")") {
-                                    Button("View") { showFiles(g.files, worktrees: g.worktrees, project: g.repo) }
-                                        .buttonStyle(.quiet)
-                                        .accessibilityLabel("View \(g.repo) environment copies")
-                                }
-                            }
-                        }
-                        .environment(\.rowLayout, .tile)
-                    }
-                }
-            }
-
-            InfoBanner(text: "Only file locations and counts appear here. Secret values are never shown.")
-
-            Panel(title: "Protected resources") {
-                if folders.isEmpty && ports.isEmpty {
-                    EmptyState(symbol: "pin", title: "Nothing is protected.",
-                               message: "Pin a session from its detail view, or right-click a row on Home to protect its port.")
-                } else {
-                    LazyVGrid(columns: grid, alignment: .leading, spacing: 16) {
-                        ForEach(folders, id: \.self) { f in
-                            ResourceRow(symbol: "pin", title: folderTitle(f),
-                                        subtitle: "Pinned session · " + (f as NSString).abbreviatingWithTildeInPath) { kept }
-                        }
-                        ForEach(ports, id: \.self) { p in
-                            ResourceRow(symbol: "lock", title: "localhost:\(p)", subtitle: portContext(p)) { kept }
-                        }
-                    }
-                    .environment(\.rowLayout, .tile)
-                }
+    private var tunnelsSection: some View {
+        let tunnels = model.workspace.tunnels
+        let n = tunnels.count
+        return Panel(title: "Open to the internet", subtitle: n == 0 ? "" : "\(n) public tunnel\(n == 1 ? "" : "s")") {
+            if tunnels.isEmpty {
+                EmptyState(symbol: "antenna.radiowaves.left.and.right", title: "No public tunnels.",
+                           message: "Nothing on this Mac is shared through ngrok, cloudflared or a similar tool right now.")
+            } else {
+                RowCard(items: tunnels) { tunnelRow($0) }
             }
         }
     }
 
-    private var kept: some View {
-        HStack(spacing: 14) {
-            Badge(text: "Always kept")
-            Button("Manage") { manage() }.buttonStyle(.quiet).accessibilityLabel("Manage protected resources")
+    private func tunnelRow(_ t: Tunnel) -> some View {
+        let port: String = t.targetPort.map { "localhost:" + String($0) } ?? "A local port"
+        return ResourceRow(symbol: "exclamationmark.shield.fill", title: port + " via " + t.tool,
+                           subtitle: context(t) + " · anyone with the link can reach it", tone: .rose) {
+            Button { model.reviewStop(t.resource) } label: { Label("Stop Tunnel", systemImage: "stop.fill") }
+                .buttonStyle(.danger)
+                .accessibilityLabel("Stop the \(t.tool) tunnel")
+        }
+    }
+
+    // MARK: - Environment copies
+
+    private struct ProjectCopies: Identifiable {
+        var id: Int
+        let repo: String
+        let files: [String]
+        let worktrees: Int
+    }
+
+    private var secretsSection: some View {
+        let env = model.disk.envCopies
+        let copies = env.reduce(0) { $0 + $1.files.count }
+        let worktrees = env.reduce(0) { $0 + $1.worktrees }
+        let rows = env.enumerated().map { ProjectCopies(id: $0.offset, repo: $0.element.repo, files: $0.element.files, worktrees: $0.element.worktrees) }
+        let across: String = "\(copies) cop\(copies == 1 ? "y" : "ies") across \(worktrees) worktree\(worktrees == 1 ? "" : "s") "
+            + "in \(env.count) project\(env.count == 1 ? "" : "s"). Each stays on disk until its worktree goes."
+        return Panel(title: "Copied secrets", subtitle: env.isEmpty ? "" : across, trailing: {
+            if !env.isEmpty {
+                Button("Review All Copies") { showFiles(env.flatMap(\.files), worktrees: worktrees, project: nil) }.buttonStyle(.quiet)
+            }
+        }) {
+            if env.isEmpty {
+                if model.disk.scannedAt == nil {
+                    EmptyState(symbol: "magnifyingglass", title: "Looking through worktrees…",
+                               message: "Environment-file copies appear here when the storage scan finishes.")
+                } else {
+                    EmptyState(symbol: "lock.doc", title: "No environment copies.",
+                               message: "No worktree in your development folders has its own .env file.")
+                }
+            } else {
+                RowCard(items: rows) { copiesRow($0) }
+            }
+        }
+    }
+
+    private func copiesRow(_ g: ProjectCopies) -> some View {
+        let names: String = Set(g.files.map { ($0 as NSString).lastPathComponent }).sorted().joined(separator: ", ")
+        let n = g.files.count
+        return ResourceRow(symbol: "key", title: g.repo,
+                           subtitle: "\(names) in \(g.worktrees) worktree\(g.worktrees == 1 ? "" : "s")",
+                           value: "\(n) cop\(n == 1 ? "y" : "ies")") {
+            Button("Review Copies") { showFiles(g.files, worktrees: g.worktrees, project: g.repo) }
+                .buttonStyle(.quiet)
+                .accessibilityLabel("Review \(g.repo) environment copies")
+        }
+    }
+
+    // MARK: - Protected
+
+    private enum Kept: Identifiable {
+        case folder(String), port(Int)
+        var id: String {
+            switch self {
+            case .folder(let f): return "folder:" + f
+            case .port(let p): return "port:\(p)"
+            }
+        }
+    }
+
+    private var protectedSection: some View {
+        let kept: [Kept] = model.prefs.pinnedFolders.map(Kept.folder) + model.prefs.protectedPorts.sorted().map(Kept.port)
+        return Panel(title: "Protected",
+                     subtitle: "Pinned sessions stay out of sweeps and Autopilot cleanup. Protected ports are kept when a Claude Code session ends.",
+                     trailing: {
+            if !kept.isEmpty {
+                Button("Manage") { manage() }.buttonStyle(.quiet).accessibilityLabel("Manage protected resources")
+            }
+        }) {
+            if kept.isEmpty {
+                EmptyState(symbol: "pin", title: "Nothing is protected.",
+                           message: "Pin a session from its detail view, or right-click a row on Home to protect its port.")
+            } else {
+                RowCard(items: kept) { keptRow($0) }
+            }
+        }
+    }
+
+    @ViewBuilder private func keptRow(_ item: Kept) -> some View {
+        let tag = AnyView(TierTag(kind: .keep))
+        switch item {
+        case .folder(let f):
+            ResourceRow(symbol: "pin.fill", title: folderTitle(f),
+                        subtitle: "Pinned session · " + (f as NSString).abbreviatingWithTildeInPath, tag: tag)
+        case .port(let p):
+            ResourceRow(symbol: "lock.fill", title: "localhost:" + String(p), subtitle: portContext(p), tag: tag)
         }
     }
 

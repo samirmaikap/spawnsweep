@@ -38,10 +38,11 @@ SF Pro (system font); SF Mono for ports, commands, commit hashes, paths.
 | Role | Size | Weight |
 |---|---:|---|
 | Main page heading | 28–30 pt | Medium |
-| Cleanup summary heading | 24–26 pt | Medium |
+| Hero heading | 26–34 pt | Medium |
 | Dialog heading | 23–25 pt | Medium |
-| Prominent resource value | 22–24 pt | Regular |
-| Section heading | 13–14 pt | Medium |
+| Prominent figure on a card | 24–28 pt | Medium |
+| Section heading | 15 pt | Semibold |
+| Row name / row detail | 14 pt / 12 pt | Medium / Regular |
 | Body and controls | 12–13 pt | Regular |
 | Metadata and badges | 11–12 pt | Regular |
 
@@ -49,13 +50,13 @@ Tighter tracking for large headings. Tabular numerals for values. Never shrink t
 
 ## 3. Layout and spacing
 
-4 pt scale: 4, 8, 12, 16, 24, 32, 48. Sidebar 248, floating 10 pt in from the window edges. Content inset 28–32. Between sections 24–32. Panel padding 18–24. Resource rows 14–16 vertical padding. Icon–label gap 8–12. Align headings, panels, lists to one left edge; values and row actions consistently on the right. Two columns for comparable items; one column for settings, activity, detailed lists.
+4 pt scale: 4, 8, 12, 16, 24, 32, 48. Sidebar 248, floating 10 pt in from the window edges. Page inset 60 top, 22 left, 32 right. Between sections 22. Card padding 18. Rows 11 vertical padding. Icon–label gap 12. Align headings, panels, lists to one left edge; values and row actions consistently on the right. Two columns for comparable items; one column for settings, activity, detailed lists.
 
 ## 4. Glass and surfaces
 
-Clay with Liquid Glass. Large cards (panels, heroes) are glass with a broad, soft, low-contrast clay shadow under them; hero cards add a warm peach tint. Glass is `glassEffect` on macOS 26 and later, `.regularMaterial` under the fill at 60% on macOS 14 and 15, and solid white at 85% with Reduce Transparency. Never glass inside glass: what sits inside a card or the menu bar popover is solid. Small dense tiles stay opaque for steady reading. Soft peach glows on the canvas give the glass color to pick up. Support Increase Contrast.
+Clay with Liquid Glass. Large cards (panels, heroes) are glass with a broad, soft, low-contrast clay shadow under them; hero cards add a warm peach tint. Glass is `glassEffect` on macOS 26 and later, `.regularMaterial` under the fill at 60% on macOS 14 and 15, and solid white at 85% with Reduce Transparency. Never glass inside glass: what sits inside a card or the menu bar popover is solid. Lists are rows on one glass card with hairlines between them; only quick-win, step and tool cards stand in a grid. Soft peach glows on the canvas give the glass color to pick up. Support Increase Contrast.
 
-Radius: dialog 28, cleanup summary 30, content panel 26, tiles 20–22, inputs 12. Buttons and badges are capsules.
+Radius: dialog 28, hero card 26, bottom bar 24, list and grid cards 22, stat cards 18, inputs 12. Buttons, badges and chips are capsules.
 
 ## 5. The moon motif
 
@@ -74,18 +75,20 @@ The sidebar is a floating glass panel. Top to bottom:
 
 Settings is pinned at the bottom. Above it, the storage panel: free space, a bar of what's used with the part that can be freed, and a caption with both figures; the used part turns bright orange under 10% free, and a click opens Home. Sections scroll when the window is short. Item tiles are neutral; the selected item has an orange-tinted tile on a white plate. Counts: Home, sessions that need attention (orange tint); Recycle bin, items in it (neutral); Safety, open tunnels (solid rose). Onboarding reachable from setup/settings. ⌘K finds a project, port, session or page.
 
+- Every page: a plain title and one factual line, its actions at the right, and the way back above the title on a page opened from another. No footer: ⌘R rescans, Home has Scan, and ⌘K finds Welcome & setup.
+- This Mac, Junk, Large & old files, Space Lens: two gauge cards and a card per tool; rows with a bar below that adds up what would go and holds the one main action; Space Lens's moons beside the list that ticks them.
 - Home: tunnels, the space that can be freed, then what's running and what's idle; owner, project, state, ports, memory, and the action to stop. Idle holds what finished sessions left and booted simulators no session owns; Running now holds everything else, so nothing running is missing. A session opens its detail page; right-click a row to protect its port. A Docker stack is one unit.
-- Storage: reclaimable separate from total; explain exactly what slimming preserves.
+- Storage: one section each for worktrees (filter chips, Recycle and Slim All), build output, leftover branches, unused simulators and AI app storage; long lists fold. Explain exactly what slimming preserves.
 - Recycle bin: branch, saved commit, removal date, time remaining, Restore.
 - Autopilot: trigger, scope, action, dry-run status visible; budgets in their own section.
 - Connections: status and setup steps; distinguish observing sessions from installing cleanup hooks.
 - Safety: public tunnels, env-file locations, protected resources. Never display secret values.
-- Activity: chronological; what changed and which recovery actions exist.
+- Activity: newest first, a card per day; what changed and which recovery actions exist, in a menu when there are more than two.
 - Menu bar popover: Home in brief. Open tunnels first, then the storage panel's title and bar, three figures (Running, Idle, Safe to clean) and up to three of Home's rows, with Stop only on idle ones and "Protected" where nothing may be stopped. Free Up Space is its one primary; Stop All Idle and Open SpawnSweep sit under it.
 
 ## 7. Components
 
-One role per button: one solid orange primary per screen; an orange-tinted action capsule with an icon for Stop, Shut Down and Stop All Idle; a quiet glass capsule for secondary actions and any action on an active session; solid rose for security actions such as Stop Tunnel and for confirming a permanent delete. Navigation = minimal chrome. Labels: Review cleanup, Free port, Stop stack, Slim worktree, Restore worktree, Push & remove.
+One role per button: one solid orange primary per screen; an orange-tinted action capsule with an icon for row actions that change something, such as Stop, Shut Down, Stop All Idle, Restore, Remove and Slim; a quiet glass capsule for secondary actions and any action on an active session; solid rose for security actions such as Stop Tunnel and for confirming a permanent delete. Navigation = minimal chrome. Labels are Title Case: Review Cleanup, Free Port, Stop Stack, Slim All, Restore, Push & Remove….
 
 Resource rows: Icon → name → ownership/context → value → action. Switches for persistent preferences, buttons for immediate actions. SF Symbols, restrained outline style.
 

@@ -175,6 +175,31 @@ extension CLI {
         assert(Theme.contrast(Hex.roseText, Hex.roseFill) >= 4.5, "rose text on rose tint")
         assert(Theme.contrast(Hex.keepText, Hex.tint) >= 4.5, "keep text on neutral tint")
         assert(Theme.contrast(Hex.onAccent, Hex.rose) >= 4.5, "white on the rose button")
+        assert(Theme.contrast(Hex.linkText, Hex.glowPeach) >= 4.5, "a link on the peach glow")
+        assert(Theme.contrast(Hex.linkText, Hex.glowPink) >= 4.5, "a link on the pink glow")
+        // Space Lens writes sizes in secondary text on its moons.
+        for fill in [Hex.accentFill, Hex.lilacFill, Hex.moonProject, Hex.moonNeutral, Hex.tint] {
+            assert(Theme.contrast(Hex.secondary, fill) >= 4.5, "secondary text on a moon")
+        }
+
+        // Activity lists newest first, by day.
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        func logged(_ title: String, _ time: TimeInterval) -> ActivityEntry {
+            ActivityEntry(date: Date(timeIntervalSince1970: time), kind: .info, title: title, detail: "")
+        }
+        let days = ActivityPage.days([logged("old", 1_000), logged("early", 90_000), logged("late", 100_000)], calendar: utc)
+        let titles: [[String]] = days.map { $0.entries.map(\.title) }
+        assert(titles == [["late", "early"], ["old"]], "activity order: \(titles)")
+        let noon = Date(timeIntervalSince1970: 86_400 + 43_200)
+        assert(ActivityPage.dayTitle(days[0].id, now: noon, calendar: utc) == "Today")
+        assert(ActivityPage.dayTitle(days[1].id, now: noon, calendar: utc) == "Yesterday")
+
+        // The recycle bin says what it saved.
+        assert(RecyclePage.savedLine([]) == nil)
+        assert(RecyclePage.savedLine([".env"]) == ".env saved")
+        assert(RecyclePage.savedLine(["app/.env", "keys.pem"]) == ".env and 1 other file saved")
+        assert(RecyclePage.savedLine([".env", "a", "b"]) == ".env and 2 other files saved")
+        assert(RecyclePage.savedLine(["dev.sqlite", "keys.pem"]) == "2 files saved")
 
         // Prefs: every field survives a round trip (catches a field missing from the tolerant decoder) ...
         var full = Prefs()

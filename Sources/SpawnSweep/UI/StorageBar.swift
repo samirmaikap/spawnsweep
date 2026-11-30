@@ -53,7 +53,7 @@ struct StorageBar: View {
             let point = geo.size.width / CGFloat(max(v.total, 1))   // the width of one byte
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.barTrack)
-                Capsule().fill(LinearGradient(colors: low ? [Theme.accentBright] : [Color(hex: 0xC9B4A4), Theme.barNeutral],
+                Capsule().fill(LinearGradient(colors: low ? [Theme.accentBright] : [Theme.barNeutralLight, Theme.barNeutral],
                                               startPoint: .leading, endPoint: .trailing))
                     .frame(width: point * CGFloat(v.used))
                 if freeable > 0 {

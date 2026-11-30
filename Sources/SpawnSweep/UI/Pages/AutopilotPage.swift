@@ -13,8 +13,10 @@ struct AutopilotPage: View {
         let suggestions = RuleTemplate.allCases.filter { t in !rules.contains { RuleTemplate($0.kind) == t } }
 
         PageScroll {
-            PageHeader(title: "A calmer workspace, automatically.", subtitle: "Start with a dry run. Decide what earns your trust.") {
-                Button("New rule") { newRule() }.buttonStyle(.primary)
+            PageHeader(title: "Autopilot",
+                       subtitle: Edition.hasPro ? "Rules watch for leftovers and preview, ask first or act on their own. Start with a dry run."
+                                                : "Rules preview what would be put away. Nothing changes on its own.") {
+                Button { newRule() } label: { Label("New Rule", systemImage: "plus") }.buttonStyle(.primary)
             }
 
             hero(rules)
@@ -34,9 +36,8 @@ struct AutopilotPage: View {
                     RowList(items: rules) { rule in
                         let (value, caption) = readiness(rule)
                         ResourceRow(symbol: rule.kind.symbol, title: rule.name, subtitle: rule.kind.summary + ".",
-                                    value: value, valueCaption: caption) {
-                            badge(rule)
-                            Button("Run now") { model.runNow(rule) }.buttonStyle(.quiet)
+                                    value: value, valueCaption: caption, tag: AnyView(badge(rule))) {
+                            Button("Run Now") { model.runNow(rule) }.buttonStyle(.quiet)
                                 .accessibilityLabel("Run \(rule.name) now")
                             Button("Edit") { edit(rule) }.buttonStyle(.quiet)
                                 .accessibilityLabel("Edit \(rule.name)")
@@ -49,7 +50,7 @@ struct AutopilotPage: View {
                 Panel(title: "Suggested rules") {
                     RowList(items: suggestions) { t in
                         ResourceRow(symbol: t.kind(t.defaultValue).symbol, title: t.defaultName, subtitle: t.kind(t.defaultValue).summary + ".") {
-                            Button("Add as dry run") {
+                            Button("Add as Dry Run") {
                                 model.prefs.rules.append(Rule(name: t.defaultName, kind: t.kind(t.defaultValue)))
                             }
                             .buttonStyle(.quiet)
@@ -65,7 +66,7 @@ struct AutopilotPage: View {
                     BudgetTile(symbol: "iphone", tone: .lilac, title: "Booted simulators",
                                subtitle: "Notify when more than \(model.prefs.budgetSimulators) device\(model.prefs.budgetSimulators == 1 ? " is" : "s are") running. \(booted) booted now.\(alertsOff)",
                                over: booted > model.prefs.budgetSimulators,
-                               review: ("Review devices", { model.go(.home) })) {
+                               review: ("Review Devices", { model.go(.home) })) {
                         ClayPicker(title: "Booted simulators", selection: $model.prefs.budgetSimulators,
                                    options: Self.options([1, 2, 3, 4, 5], model.prefs.budgetSimulators).map { ($0, "\($0) device\($0 == 1 ? "" : "s")") })
                     }
@@ -73,7 +74,7 @@ struct AutopilotPage: View {
                                subtitle: "Notify when worktrees grow past this limit."
                                    + (model.disk.scannedAt == nil ? "" : " \(Fmt.bytes(model.disk.worktreeBytes)) now.") + alertsOff,
                                over: Double(model.disk.worktreeBytes) / 1e9 > Double(model.prefs.budgetWorktreeGB),
-                               review: ("Review storage", { model.go(.storage) })) {
+                               review: ("Review Storage", { model.go(.storage) })) {
                         ClayPicker(title: "Worktree storage", selection: $model.prefs.budgetWorktreeGB,
                                    options: Self.options([10, 20, 30, 50, 100], model.prefs.budgetWorktreeGB).map { ($0, "\($0) GB") })
                     }
@@ -87,14 +88,14 @@ struct AutopilotPage: View {
                     EmptyState(symbol: "clock", title: "Nothing matched yet.",
                                message: "When a dry-run rule matches something, the preview appears here. Nothing changes on your Mac.")
                 } else {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
                         RowList(items: dryRuns) { e in
                             let rule = Self.rule(of: e, in: rules)
                             ResourceRow(symbol: Self.symbol(rule?.kind), title: Self.wouldDo(e),
                                         subtitle: "Matched “\(rule?.name ?? e.title.replacingOccurrences(of: " · dry run", with: ""))”",
                                         value: Fmt.time(e.date))
                         }
-                        InfoBanner(text: "Nothing changed. \(dryRuns.count == 1 ? "This action is" : "These actions are") waiting for you to review.")
+                        Footnote(text: "Nothing changed. \(dryRuns.count == 1 ? "This action is" : "These actions are") waiting for you to review.")
                     }
                 }
             }
@@ -146,7 +147,7 @@ struct AutopilotPage: View {
             return (acting + asking == 0 ? "Autopilot is observing." : "Autopilot is on.",
                     "\(on.count) rule\(on.count == 1 ? "" : "s") on: " + parts.joined(separator: ", ") + ".")
         }()
-        return HeroCard(padding: 32) {
+        return HeroCard(padding: 24) {
             HStack(alignment: .center, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title).heading(22)
@@ -451,7 +452,7 @@ private struct RuleForm: View {
                 .buttonStyle(QuietButtonStyle(destructive: true))
             }
         } else {
-            Button("Delete rule") { draft.confirmDelete = true }.buttonStyle(QuietButtonStyle(destructive: true))
+            Button("Delete Rule") { draft.confirmDelete = true }.buttonStyle(QuietButtonStyle(destructive: true))
         }
     }
 
@@ -502,6 +503,6 @@ private struct BudgetTile<Control: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clay(radius: 22, glass: false)
+        .clay(radius: 22)
     }
 }

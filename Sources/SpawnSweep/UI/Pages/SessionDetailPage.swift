@@ -11,7 +11,7 @@ struct SessionDetailPage: View {
     private static let hasGH = Shell.which("gh") != nil
 
     var body: some View {
-        PageScroll(spacing: 22, insets: .home) {
+        PageScroll {
             if let s = model.session(folder) {
                 content(s)
             } else {

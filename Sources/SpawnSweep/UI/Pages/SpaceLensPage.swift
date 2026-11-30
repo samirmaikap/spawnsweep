@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// This Mac › Space Lens: the whole disk, measured once, as a list with checkboxes beside a cluster of clay moons.
+/// This Mac › Space Lens: the whole disk, measured once, as a cluster of moons beside a list with tick boxes.
 /// Tick what you don't need and Remove sends it to the Trash through a preview. Locked rows say why they can't go.
 struct SpaceLensPage: View {
     @Environment(AppModel.self) private var model
@@ -9,10 +9,10 @@ struct SpaceLensPage: View {
 
     var body: some View {
         PageScroll {
-            BackLink(title: "This Mac") { model.go(.mac) }.padding(.bottom, -14)
-            PageHeader(title: "See where your space went.", subtitle: "Your whole disk by size. Tick what you don't need, then remove it.") {
+            PageHeader(back: ("This Mac", { model.go(.mac) }), title: "Space Lens",
+                       subtitle: "Your whole disk, sized by what it holds. Click a moon to look inside.") {
                 if lens.phase == .ready {
-                    Button { lens.start() } label: { Label("Start over", systemImage: "arrow.counterclockwise") }.buttonStyle(.quiet)
+                    Button { lens.start() } label: { Label("Start Over", systemImage: "arrow.counterclockwise") }.buttonStyle(.quietLarge)
                 }
             }
             switch lens.phase {
@@ -32,8 +32,7 @@ struct SpaceLensPage: View {
         HeroCard {
             HStack(spacing: 32) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("SPACE LENS").font(.system(size: 11, weight: .semibold)).tracking(1.6).foregroundStyle(Theme.activeText)
-                    Text("Map your whole disk.").heading(26).padding(.top, 8)
+                    Text("Map your whole disk").heading(26)
                     Text(lens.stoppedEarly ? "Stopped. Scan again whenever you like."
                          : "Space Lens measures everything on Macintosh HD once, then you can look through it instantly. It takes a few minutes.")
                         .font(.system(size: 14)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
@@ -46,7 +45,7 @@ struct SpaceLensPage: View {
                             .padding(.top, 16)
                     }
                     Button { lens.start() } label: {
-                        HStack(spacing: 8) { Text("Scan disk"); Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)) }
+                        HStack(spacing: 8) { Text("Scan Disk"); Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)) }
                     }
                     .buttonStyle(.primaryLarge)
                     .padding(.top, 24)
@@ -123,45 +122,73 @@ struct SpaceLensPage: View {
 
     // MARK: - Results
 
+    private static let resultHeight: CGFloat = 560
+
     private var results: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                list.frame(width: 410)
-                Rectangle().fill(Theme.border.opacity(0.6)).frame(width: 1).padding(.vertical, 18)
-                moons.frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
+                moons
+                    .frame(maxWidth: .infinity).frame(height: Self.resultHeight)
+                    .clay(radius: 22)
+                panel
+                    .frame(width: 320, height: Self.resultHeight)
+                    .clay(radius: 22)
             }
-            .frame(height: 480)
-            footer
+            legend
         }
-        .clay(radius: 30, tint: Theme.heroTint, glass: false)
     }
 
-    private var list: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            pathBar.padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 8)
-            if let nodes = lens.levels[lens.current] {
-                if nodes.isEmpty {
-                    Text("Nothing here takes up space.").font(.system(size: 13)).foregroundStyle(Theme.secondary).padding(20)
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 2) { ForEach(nodes) { row($0) } }.padding(.horizontal, 8).padding(.bottom, 10)
-                    }
-                }
+    /// The folder the moons show: its name and size, what's in it with tick boxes, and what to do with the ticked ones.
+    private var panel: some View {
+        let deeper = lens.stack.count > 1 || !lens.forward.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            if deeper { pathBar.padding(.bottom, 14) }   // at the top of the disk there's nowhere to go back or forward to
+            Text(Self.title(lens.current)).font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.text)
+                .lineLimit(1).truncationMode(.middle)
+            Text(sizeLine).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary).padding(.top, 3)
+            Hairline().padding(.top, 12)
+            list
+            Hairline()
+            actions.padding(.top, 14)
+        }
+        .padding(16)
+    }
+
+    /// "703 GB used of 994 GB" for the whole disk, otherwise the folder's own size.
+    private var sizeLine: String {
+        if lens.current == "/" {
+            let used = lens.map?.diskUsed ?? 0, total = lens.map?.diskTotal ?? 0
+            return "\(Fmt.bytes(used)) used of \(Fmt.bytes(total))"
+        }
+        let nodes = lens.levels[lens.current]
+        guard let bytes = lens.map?.sizes[lens.current] ?? nodes?.reduce(Int64(0), { $0 + $1.bytes }) else { return "Measuring…" }
+        return Fmt.bytes(bytes) + (nodes.map { " · \($0.count) item\($0.count == 1 ? "" : "s")" } ?? "")
+    }
+
+    @ViewBuilder private var list: some View {
+        if let nodes = lens.levels[lens.current] {
+            if nodes.isEmpty {
+                Text("Nothing here takes up space.").font(.system(size: 13)).foregroundStyle(Theme.secondary).padding(.vertical, 20)
+                Spacer(minLength: 0)
             } else {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Measuring \(Self.title(lens.current))…").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                ScrollView {
+                    LazyVStack(spacing: 2) { ForEach(nodes) { row($0) } }.padding(.vertical, 8)
                 }
-                .padding(20)
             }
+        } else {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Measuring \(Self.title(lens.current))…").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+            }
+            .padding(.vertical, 20)
             Spacer(minLength: 0)
         }
     }
 
     private var pathBar: some View {
         HStack(spacing: 8) {
-            navButton("chevron.left", enabled: lens.stack.count > 1) { lens.back() }
-            navButton("chevron.right", enabled: !lens.forward.isEmpty) { lens.goForward() }
+            navButton("chevron.left", says: "Back", enabled: lens.stack.count > 1) { lens.back() }
+            navButton("chevron.right", says: "Forward", enabled: !lens.forward.isEmpty) { lens.goForward() }
             // Deep folders run past the edge, so the crumbs always scroll to the folder you're in.
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -170,7 +197,7 @@ struct SpaceLensPage: View {
                             if i > 0 { Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.secondary) }
                             let last = i == lens.stack.count - 1
                             Button { lens.up(to: i) } label: {
-                                Text(Self.title(path)).font(.system(size: 13, weight: last ? .semibold : .medium))
+                                Text(Self.title(path)).font(.system(size: 12, weight: last ? .semibold : .medium))
                                     .foregroundStyle(last ? Theme.text : Theme.secondary).lineLimit(1)
                             }
                             .buttonStyle(.plain)
@@ -186,65 +213,83 @@ struct SpaceLensPage: View {
         }
     }
 
-    private func navButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func navButton(_ symbol: String, says: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(enabled ? Theme.text : Theme.secondary.opacity(0.5))
-                .frame(width: 30, height: 28).clayInset(radius: 9)
+                .frame(width: 30, height: 28)
+                .background(Theme.tint, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!enabled)
+        .accessibilityLabel(says)
     }
 
     private func row(_ n: LensNode) -> some View {
-        let refusal = lens.refusals[n.path]
-        let isChecked = lens.checked[n.path] != nil
         let canOpen = n.isDir && !n.locked
-        return HStack(spacing: 12) {
-            if let refusal {
-                Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.secondary.opacity(0.6))
-                    .frame(width: 22).help(refusal)
-            } else {
-                Button { lens.toggle(n) } label: {
-                    Image(systemName: isChecked ? "checkmark.square.fill" : "square").font(.system(size: 17))
-                        .foregroundStyle(isChecked ? Theme.accentText : Theme.secondary).frame(width: 22)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isChecked ? "Untick \(n.name)" : "Tick \(n.name) for removal")
-            }
+        return HStack(spacing: 8) {
+            tick(n)
             Circle()
-                .fill(RadialGradient(colors: LensMoon.palette(n.kind).map { Color(hex: $0) }, center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: 22))
-                .frame(width: 24, height: 24)
+                .fill(LensMoon.gradient(n.kind, radius: 18))
+                .frame(width: 20, height: 20)
+                .overlay(Circle().strokeBorder(Theme.secondary.opacity(0.25), lineWidth: 1))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(n.name).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(Self.describe(n)).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+                Text(n.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(Self.describe(n)).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(Self.describe(n))
             }
-            Spacer(minLength: 6)
-            Text(n.locked ? "—" : Fmt.bytes(n.bytes)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(Theme.text)
+            Spacer(minLength: 4)
+            Text(n.locked ? "—" : Fmt.bytes(n.bytes)).font(.system(size: 12.5, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Theme.text).lineLimit(1).fixedSize()
             Button { if canOpen { lens.open(n.path) } } label: {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(canOpen ? Theme.secondary : .clear).frame(width: 18, height: 24)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain).disabled(!canOpen)
+            .accessibilityLabel("Open \(n.name)")
+            .accessibilityHidden(!canOpen)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lens.hovered == n.path ? Theme.tintStrong.opacity(0.8) : .clear))
+        .padding(.horizontal, 6).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(lens.hovered == n.path ? Theme.tint : .clear))
         .contentShape(Rectangle())
         .onHover { inside in if inside { lens.hovered = n.path } else if lens.hovered == n.path { lens.hovered = nil } }
         .onTapGesture(count: 2) { if canOpen { lens.open(n.path) } }
         .contextMenu {
             if canOpen { Button("Open") { lens.open(n.path) } }
             if n.kind != .unmeasured {
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: n.path)]) }
+                Button("Show in Finder") { Self.showInFinder(n.path) }
             }
         }
     }
 
-    /// The packed layout, scaled to the panel. Hover and ticks only restyle moons; nothing is repacked.
+    /// The tick box, or a lock that says why the item can't go.
+    @ViewBuilder private func tick(_ n: LensNode) -> some View {
+        if let refusal = lens.refusals[n.path] {
+            Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.secondary.opacity(0.6))
+                .frame(width: 22).help(refusal)
+                .accessibilityLabel(refusal)
+        } else {
+            let isChecked = lens.checked[n.path] != nil
+            Button { lens.toggle(n) } label: {
+                CheckBox(on: isChecked).frame(width: 22, height: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isChecked ? "Untick \(n.name)" : "Tick \(n.name) for removal")
+        }
+    }
+
+    private static func showInFinder(_ path: String) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+
+    /// The packed layout, scaled to the card. Hover and ticks only restyle moons; nothing is repacked.
     private var moons: some View {
         GeometryReader { geo in
             if let layout = lens.layouts[lens.current], !layout.moons.isEmpty {
                 let w = geo.size.width, h = geo.size.height, b = layout.bounds
-                let k = min((w - 36) / max(1, b.width), (h - 36) / max(1, b.height))
+                let k = min((w - 56) / max(1, b.width), (h - 56) / max(1, b.height))
                 ZStack {
                     ForEach(Array(layout.moons.enumerated()), id: \.element.path) { i, n in
                         LensMoon(node: n, r: layout.radii[i] * k, hovered: lens.hovered == n.path,
@@ -257,32 +302,42 @@ struct SpaceLensPage: View {
                 .animation(.spring(response: 0.28, dampingFraction: 0.78), value: lens.hovered)
             }
         }
-        .padding(.vertical, 10)
     }
 
-    private var footer: some View {
-        let map = lens.map
-        let used = map?.diskUsed ?? 0, total = map?.diskTotal ?? 0
+    private var actions: some View {
         let n = lens.checked.count
-        return HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Macintosh HD · \(Fmt.bytes(used)) used of \(Fmt.bytes(total))").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.barTrack)
-                        Capsule().fill(Theme.accentBright).frame(width: total > 0 ? g.size.width * CGFloat(Double(used) / Double(total)) : 0)
-                    }
-                }
-                .frame(width: 260, height: 7)
-            }
-            Spacer()
+        return VStack(alignment: .leading, spacing: 10) {
             Text(n == 0 ? "Tick what you don't need" : "\(n) item\(n == 1 ? "" : "s") · \(Fmt.bytes(lens.checkedBytes)) to the Trash")
-                .font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
-            Button { model.reviewLensRemove(Array(lens.checked.values)) } label: { Label("Move to Trash", systemImage: "trash") }
-                .buttonStyle(.primary).disabled(n == 0)
+                .font(.system(size: 12.5)).monospacedDigit().foregroundStyle(Theme.secondary)
+            HStack(spacing: 10) {
+                Button { model.reviewLensRemove(Array(lens.checked.values)) } label: { Label("Move to Trash", systemImage: "trash") }
+                    .buttonStyle(.primary).disabled(n == 0)
+                Button("Show in Finder") { Self.showInFinder(lens.current) }.buttonStyle(.quiet)
+                    .accessibilityLabel("Show \(Self.title(lens.current)) in Finder")
+            }
         }
-        .padding(.horizontal, 24).padding(.vertical, 14)
-        .background(Theme.tint.opacity(0.35))
+    }
+
+    /// What the moons' colors stand for.
+    private var legend: some View {
+        let unmeasured = lens.levels[lens.current]?.contains { $0.kind == .unmeasured } == true
+        return HStack(spacing: 14) {
+            legendEntry(.rebuildable, "Safe to clear")
+            legendEntry(.project, "Projects")
+            legendEntry(.yourFiles, "Your files")
+            legendEntry(.appData, "Apps, app data and macOS")
+            if unmeasured { legendEntry(.unmeasured, "Not measured") }
+        }
+    }
+
+    private func legendEntry(_ kind: LensKind, _ text: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(LensMoon.dot(kind)).frame(width: 10, height: 10)
+                .overlay(Circle().strokeBorder(Theme.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: kind == .unmeasured ? [2, 2] : [])))
+                .accessibilityHidden(true)
+            Text(text).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Words
@@ -325,7 +380,7 @@ struct SpaceLensPage: View {
     }
 }
 
-/// A folder or file as a clay moon, with the app icon's moon gradient in the color of what it is.
+/// A folder or file as a pale moon in the color of what it is.
 struct LensMoon: View {
     let node: LensNode
     let r: CGFloat
@@ -333,65 +388,41 @@ struct LensMoon: View {
     var dimmed = false
     var checked = false
 
+    /// Lit from the upper left: a near-white highlight into the kind's pale fill.
     static func palette(_ k: LensKind) -> [UInt32] {
+        let fill: UInt32
         switch k {
-        case .project: return [0xF7FAEC, 0xD3E2BE, 0x9DBB88, 0x5F8A66]
-        case .rebuildable: return [0xF0FAF5, 0xC7EBD8, 0x86C9A6, 0x3F8A66]
-        case .yourFiles: return [0xFBF6EA, 0xEAD9B4, 0xC9A86E, 0x8E6E3A]
-        case .appData: return [0xF1F6FC, 0xCFE0F2, 0x93B4D8, 0x557BA6]
-        case .apps: return [0xF6F3FD, 0xDCD3F3, 0xA899D6, 0x6A5BA6]
-        case .system: return [0xF1F3F5, 0xD3D9E0, 0x9DA9B6, 0x5E6B7A]
-        case .unmeasured: return [0x8A9A90, 0x6F8076, 0x56665C, 0x3E4C43]
-        case .other: return [0xF6F3FD, 0xDCD3F3, 0xA899D6, 0x6A5BA6]
+        case .rebuildable: fill = Theme.Hex.accentFill
+        case .project: fill = Theme.Hex.moonProject
+        case .yourFiles: fill = Theme.Hex.lilacFill
+        case .appData, .apps, .system, .other: fill = Theme.Hex.moonNeutral
+        case .unmeasured: fill = Theme.Hex.tint
+        }
+        return [Theme.Hex.moonLight, fill]
+    }
+
+    /// The kind's stronger color, for the legend.
+    static func dot(_ k: LensKind) -> Color {
+        switch k {
+        case .rebuildable: return Theme.accentBright
+        case .project: return Theme.projectDot
+        case .yourFiles: return Theme.lilacText
+        case .appData, .apps, .system, .other: return Theme.keepText
+        case .unmeasured: return Theme.tintStrong
         }
     }
-    static func ink(_ k: LensKind) -> Color {
-        switch k {
-        case .yourFiles: return Color(hex: 0x4A3712)
-        case .appData: return Color(hex: 0x1E3A5A)
-        case .apps, .other: return Color(hex: 0x3A2F66)
-        case .system: return Color(hex: 0x2E3A47)
-        case .unmeasured: return Color(hex: 0xE6EEE9)
-        case .project, .rebuildable: return Color(hex: 0x24382C)
-        }
+
+    static func gradient(_ k: LensKind, radius: CGFloat) -> RadialGradient {
+        RadialGradient(colors: palette(k).map { Color(hex: $0) }, center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: radius)
     }
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(RadialGradient(colors: Self.palette(node.kind).map { Color(hex: $0) },
-                                     center: UnitPoint(x: 0.3, y: 0.24), startRadius: 0, endRadius: r * 1.7))
-                .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(node.kind == .unmeasured ? 0.25 : 0.85), .clear],
-                                                              startPoint: .topLeading, endPoint: .center), lineWidth: 1.5))
-                .overlay(node.kind == .unmeasured
-                         ? Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(Color.white.opacity(0.35)).padding(4)
-                         : nil)
-                .frame(width: r * 2, height: r * 2)
-                .shadow(color: .black.opacity(hovered ? 0.5 : 0.32), radius: r * (hovered ? 0.2 : 0.12), x: r * 0.03, y: r * (hovered ? 0.13 : 0.07))
+            disc
             if r > 36 {
-                VStack(spacing: 3) {
-                    Text(node.name).font(.system(size: r > 90 ? 16 : r > 55 ? 13 : 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(node.locked ? "Not measured" : Fmt.bytes(node.bytes)).font(.system(size: r > 90 ? 14 : 11, weight: .medium)).monospacedDigit().opacity(0.8)
-                    if hovered && node.kind == .rebuildable {
-                        Text("Safe to clear").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: 0x24563A))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.white.opacity(0.75))).padding(.top, 4)
-                    }
-                }
-                .foregroundStyle(Self.ink(node.kind))
-                .frame(width: max(r * 1.6, hovered ? 120 : 0))
+                label
             } else if hovered {
-                // Too small to hold its own label: a readable tag above the moon instead.
-                VStack(spacing: 2) {
-                    Text(node.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                    Text(node.locked ? "Not measured" : Fmt.bytes(node.bytes)).font(.system(size: 11, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Theme.secondary)
-                }
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
-                    .shadow(color: .black.opacity(0.3), radius: 6, y: 3))
-                .fixedSize()
-                .offset(y: -r - 26)
+                tag
             }
             if checked {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Theme.onAccent, Theme.accent)
@@ -405,6 +436,45 @@ struct LensMoon: View {
         .help("\(node.name) · \(node.locked ? "not measured" : Fmt.bytes(node.bytes))")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(node.name), \(node.locked ? "not measured" : Fmt.bytes(node.bytes))")
+    }
+
+    private var disc: some View {
+        let dashed = node.kind == .unmeasured
+        let rim: Color = checked || hovered ? Theme.accentBright : dashed ? Theme.secondary.opacity(0.45) : .white.opacity(0.7)
+        return Circle()
+            .fill(Self.gradient(node.kind, radius: r * 1.4))
+            .overlay(Circle().strokeBorder(rim, style: StrokeStyle(lineWidth: checked || hovered ? 2.5 : 1, dash: dashed ? [5, 4] : [])))
+            .frame(width: r * 2, height: r * 2)
+            .shadow(color: Theme.clayShadow, radius: hovered ? 16 : 10, y: hovered ? 10 : 6)
+    }
+
+    private var label: some View {
+        VStack(spacing: 3) {
+            Text(node.name).font(.system(size: r > 90 ? 15 : r > 55 ? 13 : 11, weight: .semibold)).foregroundStyle(Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(node.locked ? "Not measured" : Fmt.bytes(node.bytes)).font(.system(size: r > 90 ? 13 : 11)).monospacedDigit()
+                .foregroundStyle(Theme.secondary)
+            if hovered && node.kind == .rebuildable {
+                Text("Safe to clear").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accentText)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.surface)).padding(.top, 4)
+            }
+        }
+        .frame(width: max(r * 1.6, hovered ? 120 : 0))
+    }
+
+    /// Too small to hold its own label: a readable tag above the moon instead.
+    private var tag: some View {
+        VStack(spacing: 2) {
+            Text(node.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+            Text(node.locked ? "Not measured" : Fmt.bytes(node.bytes)).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Theme.secondary)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
+            .shadow(color: Theme.clayShadow, radius: 6, y: 3))
+        .fixedSize()
+        .offset(y: -r - 26)
     }
 }
 
@@ -447,11 +517,10 @@ struct GatherMoons: View {
         let m = Self.moons[i]
         let f: Double = (t - Double(i)).truncatingRemainder(dividingBy: Self.period) / Self.period
         let s = reduceMotion ? (travel: 1.0, opacity: 1.0, scale: 1.0, bob: 0.0) : Self.stage(f)
-        let colors: [Color] = LensMoon.palette(m.kind).map { Color(hex: $0) }
         return Circle()
-            .fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: m.size))
+            .fill(LensMoon.gradient(m.kind, radius: m.size))
             .frame(width: m.size, height: m.size)
-            .shadow(color: .black.opacity(0.3), radius: 4, x: 1, y: 3)
+            .shadow(color: Theme.clayShadow, radius: 4, x: 1, y: 3)
             .scaleEffect(s.scale)
             .opacity(s.opacity)
             .offset(x: m.x * CGFloat(s.travel), y: m.y * CGFloat(s.travel) + CGFloat(s.bob))

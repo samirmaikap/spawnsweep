@@ -1,107 +1,65 @@
 import SwiftUI
 import AppKit
 
+/// Worktrees, leftover branches, build output, simulators and AI app storage, each a card of rows.
 struct StoragePage: View {
     @Environment(AppModel.self) private var model
-    @State private var tab: Tab = .worktrees
+    @State private var showAllRepos = false
     @State private var showAllDevices = false
 
-    private enum Tab: Hashable { case worktrees, builds, apps }
+    /// Longer lists show this many and fold the rest.
+    private static let shown = 5
+    private static let buildsID = "builds"
 
     private var measuring: Bool { model.disk.inProgress || model.diskScanning }
 
     var body: some View {
-        PageScroll {
-            PageHeader(title: "Keep the work. Lose the weight.",
-                       subtitle: "Dependencies, build output, and forgotten copies add up.") {
-                if model.reclaimableDisk > 0 {
-                    Button("Review cleanup", action: reviewCleanup).buttonStyle(.primary)
-                }
+        ScrollViewReader { proxy in
+            PageScroll {
+                header(proxy)
+                worktreesSection
+                buildsSection.id(Self.buildsID)
+                branchesSection
+                devicesSection
+                appsSection
             }
-            hero
-            VStack(alignment: .leading, spacing: 20) {
-                ChipTabs(selection: $tab, options: [(.worktrees, "Worktrees"), (.builds, "Build & simulators"), (.apps, "AI app storage")])
-                VStack(alignment: .leading, spacing: 16) {
-                    switch tab {
-                    case .worktrees: worktreesTab
-                    case .builds: buildsTab
-                    case .apps: appsTab
-                    }
+        }
+    }
+
+    private func header(_ proxy: ScrollViewProxy) -> some View {
+        // Redrawn on a timer, so "Measured just now" gets older.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            PageHeader(title: "Storage", subtitle: subtitle) {
+                if model.reclaimableDisk > 0 {
+                    Button("Review Cleanup") { reviewCleanup(proxy) }.buttonStyle(.quietLarge)
                 }
             }
         }
     }
 
-    /// Opens the repo with the most to slim; otherwise the build tab, where the rest of the reclaimable space lives.
-    private func reviewCleanup() {
+    private var subtitle: String {
+        var line = "Worktrees, build output and simulators your projects can rebuild."
+        let bytes = model.disk.worktreeBytes, repos = model.disk.repos.count
+        if bytes > 0 { line += " \(Fmt.bytes(bytes)) in worktrees across \(repos) repo\(repos == 1 ? "" : "s")." }
+        if let status = scanStatus { line += " " + status }
+        return line
+    }
+
+    /// "Updating · measured 34 of 81." while scanning, "Measured 5m ago." when idle.
+    private var scanStatus: String? {
+        let n = model.diskMeasured, of = model.diskTotal
+        guard measuring else { return model.diskUpdatedAt.map { "Measured \(Fmt.ago($0))." } }
+        if model.diskUpdatedAt != nil { return of > 0 ? "Updating · measured \(n) of \(of)." : "Updating…" }
+        return of > 0 ? "Measured \(n) of \(of) worktree\(of == 1 ? "" : "s")." : "Looking for worktrees…"
+    }
+
+    /// Opens the repo with the most to slim; otherwise shows the build output, where the rest of the reclaimable
+    /// space lives.
+    private func reviewCleanup(_ proxy: ScrollViewProxy) {
         if let repo = model.disk.repos.max(by: { $0.slimBytes < $1.slimBytes }), repo.slimBytes > 0 {
             model.openRepo(repo.path)
         } else {
-            tab = .builds
-        }
-    }
-
-    // MARK: - Hero
-
-    private var hero: some View {
-        let d = model.disk
-        let deps = d.slimBytes, build = d.buildBytes, total = d.totalDevBytes
-        let kept = max(0, total - deps - build)
-        let firstScan = model.diskUpdatedAt == nil
-        return HeroCard(padding: 26) {
-            // Fixed height so the list below doesn't jump while sizes come in.
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if total == 0 && measuring && firstScan {
-                            // Very first scan: no saved numbers to show yet.
-                            SkeletonBlock(width: 180, height: 30).padding(.vertical, 4)
-                            scanStatus
-                        } else if deps + build == 0 {
-                            Text("Nothing to reclaim").font(.system(size: 32)).tracking(-0.8).foregroundStyle(Theme.text)
-                            Text(measuring && firstScan ? "Still measuring. Dependencies show up here as they're found."
-                                                        : "No dependencies, orphan build data, or unused simulators to clear.")
-                        } else {
-                            Text(Fmt.bytes(deps + build)).font(.system(size: 32)).tracking(-0.8).monospacedDigit()
-                                .foregroundStyle(Theme.text).contentTransition(.numericText())
-                            Text("can be reclaimed without deleting code")
-                        }
-                    }
-                    .font(.system(size: 14)).foregroundStyle(Theme.secondary)
-                    Spacer(minLength: 16)
-                    if total > 0 { Chip(text: "\(Fmt.bytes(total)) total development storage").monospacedDigit() }
-                }
-                if total > 0 {
-                    SegmentBar(segments: [(deps, Theme.accent), (build, Theme.accent.opacity(0.5)), (kept, Theme.accent.opacity(0.22))],
-                               total: total)
-                        .padding(.top, 24)
-                    Text("\(Fmt.bytes(deps)) dependencies · \(Fmt.bytes(build)) build & simulator data · \(Fmt.bytes(kept)) kept")
-                        .monospacedDigit()
-                        .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                        .padding(.top, 16)
-                    scanStatus.font(.meta).foregroundStyle(Theme.secondary).padding(.top, 8)
-                }
-            }
-            .frame(minHeight: 150, alignment: .topLeading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "Updating · measured 34 of 81" while scanning, "Measured 5 minutes ago" when idle.
-    @ViewBuilder private var scanStatus: some View {
-        let n = model.diskMeasured, of = model.diskTotal
-        if measuring {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.mini)
-                if model.diskUpdatedAt == nil {
-                    Text(of > 0 ? "Measured \(n) of \(of) worktree\(of == 1 ? "" : "s")" : "Looking for worktrees…")
-                } else {
-                    Text(of > 0 ? "Updating · measured \(n) of \(of)" : "Updating…")
-                }
-            }
-            .monospacedDigit()
-        } else if let at = model.diskUpdatedAt {
-            TimelineView(.periodic(from: .now, by: 30)) { _ in Text("Measured \(Fmt.ago(at))") }
+            withAnimation { proxy.scrollTo(Self.buildsID, anchor: .top) }
         }
     }
 
@@ -114,7 +72,6 @@ struct StoragePage: View {
         let f = model.worktreeFilter
         return f == .all || count(f) > 0 ? f : .all
     }
-    private var filtered: Bool { activeFilter != .all }
 
     /// Every repo, or only repos with matching worktrees, each holding just those worktrees.
     private var visibleRepos: [RepoGroup] {
@@ -126,9 +83,12 @@ struct StoragePage: View {
         }
     }
 
-    @ViewBuilder private var worktreesTab: some View {
+    private var worktreesSection: some View {
         let repos = visibleRepos
-        Panel(title: "Worktrees") {
+        let scope = repos.flatMap(\.worktrees)
+        return Panel(title: "Worktrees", subtitle: repos.isEmpty ? "" : worktreesNote(scope.count, repos: repos.count), trailing: {
+            BulkWorktreeActions(worktrees: scope, allTitle: activeFilter == .all)
+        }) {
             if repos.isEmpty {
                 if measuring { SkeletonRows() }
                 else {
@@ -136,57 +96,70 @@ struct StoragePage: View {
                                message: "SpawnSweep looks for git worktrees in your development folders and agent worktree folders.")
                 }
             } else {
-                ChipTabs(selection: Binding(get: { activeFilter }, set: { model.worktreeFilter = $0 }),
-                         options: WorktreeFilter.allCases.compactMap { f in
-                             let n = count(f)
-                             return f == .all || n > 0 ? (f, "\(f.title) \(n)") : nil
-                         })
-                    .monospacedDigit()
-                bulkRow(repos)
-                RowList(items: repos) { r in repoRow(r) }
+                filterChips
+                repoCard(repos)
             }
-        }
-        if !model.disk.agentBranches.isEmpty {
-            Panel(title: "Leftover agent branches") {
-                RowList(items: model.disk.agentBranches) { g in
-                    ResourceRow(symbol: "arrow.triangle.branch", title: g.repoName, subtitle: branchDetail(g),
-                                value: "\(g.branches.count) branch\(g.branches.count == 1 ? "" : "es")") {
-                        Button("Review") { model.reviewDeleteBranches(g) }.buttonStyle(.quiet)
-                    }
-                    .help(g.repoPath)
-                }
-            }
-        }
-        InfoBanner(text: "Slim removes node_modules and build output. Source files, local edits, and .env files stay in place.")
-    }
-
-    /// "41 merged worktrees across 6 repos" on the left, one preview for all of them on the right.
-    private func bulkRow(_ repos: [RepoGroup]) -> some View {
-        let scope = repos.flatMap(\.worktrees)
-        let r = repos.count
-        return HStack(spacing: 12) {
-            Text("\(activeFilter.describe(scope.count)) across \(r) repo\(r == 1 ? "" : "s")")
-                .font(.system(size: 13)).foregroundStyle(Theme.secondary).monospacedDigit()
-                .lineLimit(1)
-            Spacer(minLength: 16)
-            BulkWorktreeActions(worktrees: scope)
         }
     }
 
-    /// One repo per row; the whole row opens its worktrees as cards.
+    /// "41 merged worktrees in 6 repos. Slimming removes …"
+    private func worktreesNote(_ n: Int, repos: Int) -> String {
+        "\(activeFilter.describe(n)) in \(repos) repo\(repos == 1 ? "" : "s"). "
+            + "Slimming removes node_modules and build output and keeps your source, local edits and .env files."
+    }
+
+    private var filterChips: some View {
+        ChipTabs(selection: Binding(get: { activeFilter }, set: { model.worktreeFilter = $0 }),
+                 options: WorktreeFilter.allCases.compactMap { f in
+                     let n = count(f)
+                     return f == .all || n > 0 ? (f, "\(f.title) \(n)") : nil
+                 })
+            .monospacedDigit()
+    }
+
+    private func repoCard(_ repos: [RepoGroup]) -> some View {
+        // Folding a single repo would save nothing.
+        let folds = repos.count > Self.shown + 1
+        let visible = folds && !showAllRepos ? Array(repos.prefix(Self.shown)) : repos
+        return LazyVStack(spacing: 0) {
+            ForEach(visible) { r in
+                if r.id != visible.first?.id { Hairline() }
+                repoRow(r)
+            }
+            if folds {
+                Hairline()
+                foldRow(Array(repos.dropFirst(Self.shown)))
+            }
+        }
+        .rowCard()
+    }
+
+    /// "7 more repos", or the way to fold them again.
+    private func foldRow(_ rest: [RepoGroup]) -> some View {
+        let n = rest.count, trees = rest.reduce(0) { $0 + $1.worktrees.count }
+        let bytes = rest.reduce(Int64(0)) { $0 + $1.totalBytes }
+        return ResourceRow(symbol: "ellipsis", title: "\(n) more repo\(n == 1 ? "" : "s")",
+                           subtitle: "\(trees) worktree\(trees == 1 ? "" : "s")",
+                           value: bytes > 0 ? Fmt.bytes(bytes) : nil) {
+            Button(showAllRepos ? "Show Fewer" : "Show All") { showAllRepos.toggle() }.buttonStyle(.quiet)
+                .accessibilityLabel(showAllRepos ? "Show fewer repos" : "Show all repos")
+        }
+    }
+
+    /// One repo per row; the whole row opens its worktrees, as does its Review button.
     private func repoRow(_ r: RepoGroup) -> some View {
         let unsized = r.worktrees.filter { $0.sizeBytes == nil }.count
-        return Button { model.openRepo(r.path) } label: {
-            ResourceRow(symbol: "arrow.triangle.branch", title: r.name, subtitle: repoDetail(r, unsized: unsized),
-                        value: unsized == r.worktrees.count ? "Measuring…" : Fmt.bytes(r.totalBytes)) {
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
-                    .padding(.leading, 4)
+        return HStack(spacing: 12) {
+            Button { model.openRepo(r.path) } label: {
+                ResourceRow(symbol: "folder", title: r.name, subtitle: repoDetail(r, unsized: unsized),
+                            value: unsized == r.worktrees.count ? "Measuring…" : Fmt.bytes(r.totalBytes))
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the repository")
+            Button("Review") { model.openRepo(r.path) }.buttonStyle(.quiet)
+                .accessibilityLabel("Review \(r.name), \(r.worktrees.count) worktrees")
         }
-        .buttonStyle(.plain)
         .help(r.path)
-        .accessibilityLabel("Open \(r.name), \(r.worktrees.count) worktrees")
     }
 
     private func repoDetail(_ r: RepoGroup, unsized: Int) -> String {
@@ -202,13 +175,31 @@ struct StoragePage: View {
         return parts.joined(separator: " · ")
     }
 
+    // MARK: - Leftover agent branches
+
+    @ViewBuilder private var branchesSection: some View {
+        if !model.disk.agentBranches.isEmpty {
+            Panel(title: "Leftover agent branches") {
+                RowCard(items: model.disk.agentBranches) { g in
+                    ResourceRow(symbol: "arrow.triangle.branch", title: g.repoName, subtitle: branchDetail(g),
+                                value: "\(g.branches.count) branch\(g.branches.count == 1 ? "" : "es")") {
+                        Button { model.reviewDeleteBranches(g) } label: { Label("Delete…", systemImage: "trash") }
+                            .buttonStyle(.action)
+                            .accessibilityLabel("Delete merged branches in \(g.repoName)…")
+                    }
+                    .help(g.repoPath)
+                }
+            }
+        }
+    }
+
     private func branchDetail(_ g: AgentBranches) -> String {
         let prefixes = Set(g.branches.compactMap { $0.split(separator: "/").first.map { "\($0)/*" } }).sorted().joined(separator: ", ")
         let n = g.branches.count
         return "\(n) merged \(prefixes) branch\(n == 1 ? "" : "es") · no linked worktrees"
     }
 
-    // MARK: - Build & simulators
+    // MARK: - Build output and simulators
 
     private struct SummaryRow: Identifiable {
         let id: String
@@ -216,15 +207,15 @@ struct StoragePage: View {
         let title: String
         let subtitle: String
         let bytes: Int64
-        var review: (() -> Void)?
+        var remove: (() -> Void)?
     }
 
-    @ViewBuilder private var buildsTab: some View {
+    private var buildsSection: some View {
         let dd = model.disk.derivedData
         let orphans = dd.filter(\.orphan), current = dd.filter { !$0.orphan }
         let sims = model.disk.simulatorDevices, unused = model.disk.unusedDevices
         let rows = buildRows(orphans: orphans, current: current, sims: sims, unused: unused)
-        Panel(title: "Build output") {
+        return Panel(title: "Build output") {
             if rows.isEmpty {
                 if measuring { SkeletonRows(count: 2) }
                 else {
@@ -232,41 +223,49 @@ struct StoragePage: View {
                                message: "Xcode DerivedData and simulator devices appear here.")
                 }
             } else {
-                RowList(items: rows) { row in
-                    ResourceRow(symbol: row.symbol, title: row.title, subtitle: row.subtitle, value: Fmt.bytes(row.bytes)) {
-                        if let review = row.review { Button("Review", action: review).buttonStyle(.quiet) }
-                    }
-                }
+                RowCard(items: rows) { buildRow($0) }
             }
         }
-        if !unused.isEmpty { unusedDevicesPanel(unused) }
     }
 
-    /// Largest first; the five biggest are listed, the rest fold into one row.
-    private func unusedDevicesPanel(_ unused: [Device]) -> some View {
-        let sorted = unused.sorted { $0.dataBytes > $1.dataBytes }
-        let rest = sorted.dropFirst(5)
-        let visible = showAllDevices ? sorted : Array(sorted.prefix(5))
-        let total = sorted.reduce(Int64(0)) { $0 + $1.dataBytes }
-        let restBytes = rest.reduce(Int64(0)) { $0 + $1.dataBytes }
-        return Panel(title: "Unused simulator devices", trailing: {
-            if sorted.count > 1 {
-                Button("Review all · \(Fmt.bytes(total))") { model.reviewDeleteDevices(model.disk.unusedDevices) }
-                    .buttonStyle(.quiet).monospacedDigit()
+    private func buildRow(_ row: SummaryRow) -> some View {
+        ResourceRow(symbol: row.symbol, title: row.title, subtitle: row.subtitle, value: Fmt.bytes(row.bytes)) {
+            if let remove = row.remove {
+                Button(action: remove) { Label("Remove", systemImage: "trash") }.buttonStyle(.action)
+                    .accessibilityLabel("Remove \(row.title)")
             }
-        }) {
-            VStack(spacing: 0) {
-                RowList(items: visible) { d in
-                    ResourceRow(symbol: "iphone", title: d.runtime.isEmpty ? d.name : "\(d.name) · \(d.runtime)",
-                                subtitle: d.lastUsed.map { "Last used \(Fmt.ago($0)) · not booted" } ?? "No recorded use · not booted",
-                                value: Fmt.bytes(d.dataBytes)) {
-                        Button("Review removal") { model.reviewDeleteDevice(d) }.buttonStyle(.quiet)
-                    }
+        }
+    }
+
+    /// Largest first; the biggest are listed, the rest fold.
+    @ViewBuilder private var devicesSection: some View {
+        let sorted = model.disk.unusedDevices.sorted { $0.dataBytes > $1.dataBytes }
+        if !sorted.isEmpty {
+            let rest = sorted.dropFirst(Self.shown)
+            let visible = showAllDevices ? sorted : Array(sorted.prefix(Self.shown))
+            let total = sorted.reduce(Int64(0)) { $0 + $1.dataBytes }
+            let restBytes = rest.reduce(Int64(0)) { $0 + $1.dataBytes }
+            Panel(title: "Unused simulators", subtitle: "Not booted for 30 days or more. Apps and data on them are lost if deleted.", trailing: {
+                if sorted.count > 1 {
+                    Button("Review All · \(Fmt.bytes(total))") { model.reviewDeleteDevices(model.disk.unusedDevices) }
+                        .buttonStyle(.quiet).monospacedDigit()
+                        .accessibilityLabel("Review all unused simulators, \(Fmt.bytes(total))")
                 }
+            }) {
+                RowCard(items: visible) { deviceRow($0) }
                 if !rest.isEmpty {
                     ShowMoreButton(expanded: showAllDevices, hiddenCount: rest.count, detail: Fmt.bytes(restBytes)) { showAllDevices.toggle() }
                 }
             }
+        }
+    }
+
+    private func deviceRow(_ d: Device) -> some View {
+        ResourceRow(symbol: "iphone", title: d.runtime.isEmpty ? d.name : "\(d.name) · \(d.runtime)",
+                    subtitle: d.lastUsed.map { "Last used \(Fmt.ago($0)) · not booted" } ?? "No recorded use · not booted",
+                    value: Fmt.bytes(d.dataBytes)) {
+            Button("Review") { model.reviewDeleteDevice(d) }.buttonStyle(.quiet)
+                .accessibilityLabel("Review removal of \(d.name)")
         }
     }
 
@@ -277,7 +276,7 @@ struct StoragePage: View {
         if !orphans.isEmpty {
             rows.append(SummaryRow(id: "orphan", symbol: "hammer", title: "Orphan Xcode DerivedData",
                                    subtitle: "\(folders(orphans.count)) whose project folder no longer exists",
-                                   bytes: sum(orphans), review: { reviewOrphans(orphans) }))
+                                   bytes: sum(orphans), remove: { reviewOrphans(orphans) }))
         }
         if !current.isEmpty {
             rows.append(SummaryRow(id: "derived", symbol: "hammer", title: "Xcode DerivedData",
@@ -311,9 +310,9 @@ struct StoragePage: View {
 
     // MARK: - AI app storage
 
-    @ViewBuilder private var appsTab: some View {
+    private var appsSection: some View {
         let apps = model.disk.aiApps
-        Panel(title: "Application storage") {
+        return Panel(title: "AI app storage", subtitle: "App-managed worktrees go through that app's cleanup. SpawnSweep won't bypass it.") {
             if apps.isEmpty {
                 if measuring { SkeletonRows(count: 2) }
                 else {
@@ -321,17 +320,19 @@ struct StoragePage: View {
                                message: "Storage for your AI coding tools appears here when they're installed.")
                 }
             } else {
-                RowList(items: apps) { a in
-                    ResourceRow(symbol: Agent.allCases.first { a.name.hasPrefix($0.rawValue) }?.symbol ?? "folder",
-                                title: a.name, subtitle: a.note, value: Fmt.bytes(a.bytes)) {
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: a.path)]) }
-                            .buttonStyle(.quiet)
-                    }
-                    .help(a.path)
-                }
+                RowCard(items: apps) { appRow($0) }
             }
         }
-        InfoBanner(text: "App-managed worktrees go through that app's cleanup. SpawnSweep won't bypass it.")
+    }
+
+    private func appRow(_ a: AppStorage) -> some View {
+        ResourceRow(symbol: Agent.allCases.first { a.name.hasPrefix($0.rawValue) }?.symbol ?? "folder",
+                    title: a.name, subtitle: a.note, value: Fmt.bytes(a.bytes)) {
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: a.path)]) }
+                .buttonStyle(.quiet)
+                .accessibilityLabel("Show \(a.name) in Finder")
+        }
+        .help(a.path)
     }
 }
 
@@ -376,36 +377,7 @@ enum OrphanDerivedData {
     }
 }
 
-// MARK: - Shared storage pieces (also used by MacOverviewPage and WorktreeDetailPage)
-
-/// Horizontal bar whose segments are drawn to scale against `total`.
-struct SegmentBar: View {
-    let segments: [(Int64, Color)]
-    let total: Int64
-    var height: CGFloat = 8
-
-    var body: some View {
-        GeometryReader { geo in
-            let visible = segments.filter { $0.0 > 0 }
-            let gap: CGFloat = 4
-            let usable = max(0, geo.size.width - gap * CGFloat(max(visible.count - 1, 0)))
-            ZStack(alignment: .leading) {
-                // A pressed-in track, so free space is visible as an empty slot rather than nothing.
-                Capsule().fill(Theme.barTrack.shadow(.inner(color: .black.opacity(0.25), radius: 2, x: 0, y: 1)))
-                    .overlay(Capsule().strokeBorder(Theme.border.opacity(0.6), lineWidth: 1))
-                HStack(spacing: gap) {
-                    ForEach(visible.indices, id: \.self) { i in
-                        Capsule().fill(visible[i].1)
-                            .frame(width: max(height, usable * CGFloat(visible[i].0) / CGFloat(max(total, 1))))
-                    }
-                }
-            }
-        }
-        .frame(height: height)
-        .clipShape(Capsule())
-        .accessibilityHidden(true)   // the caption under each bar carries the numbers
-    }
-}
+// MARK: - Shared pieces
 
 /// Inline loading state for a panel.
 struct ProgressLine: View {
