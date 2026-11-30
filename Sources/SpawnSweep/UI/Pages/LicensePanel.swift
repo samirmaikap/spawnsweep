@@ -67,7 +67,7 @@ struct LicensePanel: View {
                 .help(License.checkoutURL == nil ? "Checkout opens when Pro goes on sale." : "Buy SpawnSweep Pro. Your key arrives by email.")
             }
             HStack(spacing: 14) {
-                if model.page != .pro { NavLink(title: "See what's in Pro") { model.go(.pro) } }
+                if model.page != .pro { NavLink(title: "See What's in Pro") { model.go(.pro) } }
                 Text("Everything else in SpawnSweep stays free.").font(.meta).foregroundStyle(Theme.secondary)
             }
         }
