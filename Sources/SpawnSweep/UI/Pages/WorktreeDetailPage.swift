@@ -30,38 +30,36 @@ struct WorktreeDetailPage: View {
 
     private func header(_ repo: RepoGroup?) -> some View {
         PageHeader(back: ("Storage", { model.repoDetail = nil }),
-                   title: repo?.name ?? (repoPath as NSString).lastPathComponent, subtitle: subtitle(repo)) {
-            if let repo { SlimAllButton(worktrees: repo.worktrees, large: true) }
+                   title: repo?.name ?? (repoPath as NSString).lastPathComponent, subtitle: subtitle(repo),
+                   path: (repoPath as NSString).abbreviatingWithTildeInPath) {
+            // Both act on the whole repo, so they sit up here rather than beside the filters. Not before sizes are known.
+            if let repo, repo.totalBytes > 0 { BulkWorktreeActions(worktrees: repo.worktrees, large: true) }
             Button("Open in Terminal") { Self.openTerminal(repoPath) }.buttonStyle(.quietLarge)
         }
     }
 
-    /// "53 worktrees · 31 GB on disk · 18 GB dependencies · default branch main", then the folder on its own line.
+    /// "53 worktrees · 31 GB on disk · 18 GB dependencies · default branch main"
     private func subtitle(_ repo: RepoGroup?) -> String {
-        var parts: [String] = []
-        if let repo {
-            parts.append("\(repo.worktrees.count) worktree\(repo.worktrees.count == 1 ? "" : "s")")
-            if repo.totalBytes > 0 { parts.append("\(Fmt.bytes(repo.totalBytes)) on disk") }
-            if repo.slimBytes > 0 { parts.append("\(Fmt.bytes(repo.slimBytes)) dependencies") }
-            if let main = repo.worktrees.compactMap(\.defaultBranch).first?.split(separator: "/").last {
-                parts.append("default branch \(main)")
-            }
+        guard let repo else { return "" }
+        var parts = ["\(repo.worktrees.count) worktree\(repo.worktrees.count == 1 ? "" : "s")"]
+        if repo.totalBytes > 0 { parts.append("\(Fmt.bytes(repo.totalBytes)) on disk") }
+        if repo.slimBytes > 0 { parts.append("\(Fmt.bytes(repo.slimBytes)) dependencies") }
+        // Only the remote's name comes off: a branch such as release/v2 keeps its slash.
+        if let main = repo.worktrees.compactMap(\.defaultBranch).first {
+            parts.append("default branch \(main.trimmingPrefix("origin/"))")
         }
-        let folder: String = (repoPath as NSString).abbreviatingWithTildeInPath
-        return parts.isEmpty ? folder : parts.joined(separator: " · ") + "\n" + folder
+        return parts.joined(separator: " · ")
     }
 
-    // MARK: - Filter, sort and recycle
+    // MARK: - Filter and sort
 
     private func toolbar(_ repo: RepoGroup) -> some View {
-        let controls = HStack(spacing: 10) {
-            RecycleAllButton(worktrees: repo.worktrees)
-            ClayPicker(title: "Sort worktrees", selection: $sort, options: Sort.allCases.map { ($0, "Sort: " + $0.rawValue) })
-        }
-        .fixedSize()
+        let sortPicker = ClayPicker(title: "Sort worktrees", selection: $sort,
+                                    options: Sort.allCases.map { ($0, "Sort: " + $0.rawValue) })
+            .fixedSize()
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { filterChips(repo).fixedSize(); Spacer(minLength: 0); controls }
-            VStack(alignment: .leading, spacing: 10) { filterChips(repo); controls }
+            HStack(spacing: 12) { filterChips(repo).fixedSize(); Spacer(minLength: 0); sortPicker }
+            VStack(alignment: .leading, spacing: 10) { filterChips(repo); sortPicker }
         }
     }
 
@@ -211,11 +209,12 @@ struct BulkWorktreeActions: View {
     let worktrees: [Worktree]
     /// The set is every worktree there is, so slimming it is "Slim All".
     var allTitle = false
+    var large = false
 
     var body: some View {
         HStack(spacing: 8) {
-            RecycleAllButton(worktrees: worktrees)
-            SlimAllButton(worktrees: worktrees, allTitle: allTitle)
+            RecycleAllButton(worktrees: worktrees, large: large)
+            SlimAllButton(worktrees: worktrees, allTitle: allTitle, large: large)
         }
         .fixedSize()
     }
@@ -224,6 +223,7 @@ struct BulkWorktreeActions: View {
 /// Moves every worktree that can go to the recycle bin; absent when none can.
 struct RecycleAllButton: View {
     let worktrees: [Worktree]
+    var large = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -233,7 +233,7 @@ struct RecycleAllButton: View {
         let title: String = merged ? "Recycle \(recycle.count) Merged" : "Recycle \(recycle.count)"
         if !recycle.isEmpty {
             Button { model.reviewBulkRecycle(worktrees) } label: { Label(title, systemImage: "archivebox") }
-                .buttonStyle(.action)
+                .buttonStyle(ActionButtonStyle(large: large))
                 .monospacedDigit()
                 .accessibilityLabel(title + " worktree\(recycle.count == 1 ? "" : "s")…")
         }
