@@ -49,9 +49,7 @@ enum DiskScanner {
             }
             if let d = defaultBranch {
                 let checkedOut = Set(wts.compactMap(\.branch))
-                let merged = Shell.run("git", ["-C", repo, "branch", "--format=%(refname:short)", "--merged", d,
-                                               "--list"] + agentBranchPatterns(), timeout: 10).out
-                    .split(separator: "\n").map(String.init).filter { !checkedOut.contains($0) }
+                let merged = mergedAgentBranches(repo, into: d).filter { !checkedOut.contains($0) }
                 if !merged.isEmpty {
                     branches.append(AgentBranches(repoPath: repo, repoName: (repo as NSString).lastPathComponent, branches: merged))
                 }
@@ -119,6 +117,15 @@ enum DiskScanner {
     /// with no pattern git lists every branch, and merged ones are offered for deletion.
     static func agentBranchPatterns() -> [String] {
         AgentCatalog.tools.flatMap(\.tool.branchPrefixes).map { $0 + "*" }
+    }
+
+    /// Local agent branches already merged into `defaultBranch`: what the cleanup list offers to delete. The default
+    /// branch is merged into itself and can carry an agent's prefix, so it is taken out by name.
+    static func mergedAgentBranches(_ repo: String, into defaultBranch: String) -> [String] {
+        Shell.run("git", ["-C", repo, "branch", "--format=%(refname:short)", "--merged", defaultBranch,
+                          "--list"] + agentBranchPatterns(), timeout: 10).out
+            .split(separator: "\n").map(String.init)
+            .filter { !Worktree.isMainOrDefault($0, defaultBranch: defaultBranch) }
     }
 
     /// Repos in the dev folders: the folder itself, directly inside, or one level deeper (e.g. ~/Sites/client/repo).
@@ -437,7 +444,7 @@ enum DiskScanner {
             assert(Actions.canRecycle(wt(Shell.home + "/.codex/worktrees/ab12/app", .pushedNotMerged)) == nil)
         }
 
-        // Push & Remove never pushes main, master or the default branch, whose name may hold a slash. There is no folder
+        // Push & Remove refuses main, master and the stored default branch, whose name may hold a slash. There is no folder
         // at this path, so nothing can be pushed: a branch that isn't refused by name stops at the status check.
         do {
             func answer(_ branch: String, _ defaultBranch: String?) -> String {
@@ -455,5 +462,12 @@ enum DiskScanner {
                 + allowed.filter { !answer($0.0, $0.1).hasPrefix("Couldn't read this worktree's git status") }
             assert(wrong.isEmpty, "wrong push answer for (branch, default branch): \(wrong)")
         }
+
+        // The merged-branch cleanup leaves out the stored default branch, even one named like an agent's branch.
+        git(repo, "branch", "claude/old")
+        git(repo, "branch", "claude/trunk")
+        git(repo, "update-ref", "refs/remotes/origin/claude/trunk", "HEAD")
+        let offered = mergedAgentBranches(repo, into: "origin/claude/trunk")
+        assert(offered == ["claude/old"], "merged branches offered for deletion: \(offered)")
     }
 }

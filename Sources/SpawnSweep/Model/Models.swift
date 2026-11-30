@@ -263,15 +263,18 @@ struct Worktree: Identifiable, Hashable, Codable {
     var envFiles: [String] = []
     var defaultBranch: String?
 
-    /// SpawnSweep never pushes `main`, `master` or the repo's default branch. `defaultBranch` is a local name (`develop`)
-    /// or, from origin's HEAD, `origin/<branch>`; git writes that `remotes/origin/…` or `refs/remotes/origin/…` when the
-    /// shorter name is ambiguous. Only that prefix is the remote's, so `release/v2` keeps its slash. The value is also
-    /// compared as it stands: a local name that merely looks like a remote one is refused under both readings.
-    var onNeverPushedBranch: Bool {
-        guard let branch else { return false }
-        return ["main", "master"].contains(branch)
+    /// Whether `branch` is `main`, `master` or the branch named by `defaultBranch` as the scan stores it: a local name
+    /// (`develop`) or, from origin's HEAD, `origin/<branch>`, which git lengthens to `remotes/origin/…` or
+    /// `refs/remotes/origin/…` when the shorter name is ambiguous. Only that prefix is the remote's, so `release/v2`
+    /// keeps its slash; the value is also compared as it stands. Names are all it compares: it asks no remote for its
+    /// default and doesn't see where git's settings send a push.
+    static func isMainOrDefault(_ branch: String, defaultBranch: String?) -> Bool {
+        ["main", "master"].contains(branch)
             || ["", "origin/", "remotes/origin/", "refs/remotes/origin/"].contains { defaultBranch == $0 + branch }
     }
+
+    /// On a branch Push & Remove refuses by that comparison.
+    var onNeverPushedBranch: Bool { branch.map { Self.isMainOrDefault($0, defaultBranch: defaultBranch) } ?? false }
 
     /// The agent app that made this worktree, going by its path. A saved chat in that app may still point here.
     var appMadeBy: Agent? {
