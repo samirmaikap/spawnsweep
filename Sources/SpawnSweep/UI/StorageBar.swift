@@ -50,7 +50,8 @@ struct StorageBar: View {
                                               startPoint: .leading, endPoint: .trailing))
                     .frame(width: point * CGFloat(v.used))
                 if freeable > 0 {
-                    Capsule().fill(Theme.accentBright.opacity(0.6))
+                    // On a low disk the used part is already bright orange, so a white wash marks this part instead.
+                    Capsule().fill(low ? Theme.surface.opacity(0.55) : Theme.accentBright.opacity(0.6))
                         .frame(width: point * CGFloat(freeable))
                         .offset(x: point * CGFloat(v.used - freeable))
                 }
