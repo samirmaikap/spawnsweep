@@ -7,10 +7,7 @@ struct WelcomePage: View {
 
     var body: some View {
         let folders = model.prefs.devFolders
-        let connected = [Agent.claudeCode, .codex, .cursor, .claudeApp, .gemini].contains {
-            if case .connected = Integrations.status(of: $0) { return true }
-            return false
-        }
+        let connected = !Integrations.installedTools().isEmpty
 
         PageScroll {
             PageHeader(title: "A softer landing for your Mac.", subtitle: "A few permissions. Then a clear view of what's running.")
