@@ -222,6 +222,11 @@ extension CLI {
         assert(Scanner.worktreeFolder(Shell.home + "/conductor/workspaces/app/feat/src")?.1 == .conductor)
         assert(Scanner.worktreeFolder("/w/app/.claude/worktrees/feat/src")?.0 == "/w/app/.claude/worktrees/feat")
         assert(Scanner.agent(of: fake[71]!, table: fake) == .claudeApp, "Claude app in ~/Applications not recognised")
+        assert([Agent.vscode, .cursor, .windsurf, .antigravity, .kiro].allSatisfy { !Scanner.countsForSimulatorTiming($0) },
+               "an editor's server would claim a simulator")
+        assert([Agent.claudeApp, .codex, .conductor].allSatisfy(Scanner.countsForSimulatorTiming))
+        assert(Scanner.mayGetAppLink(Shell.home + "/code/app") && !Scanner.mayGetAppLink("/") && !Scanner.mayGetAppLink(Shell.home))
+        assert(!Scanner.mayGetAppLink(Shell.home + "/Library/Application Support/Code"), "an app's own folder would become a session")
         // Space Lens scanning: each gathering moon starts hidden, arrives, and fades; the time tile reads sensibly.
         let s0 = GatherMoons.stage(0), sMid = GatherMoons.stage(0.55), sEnd = GatherMoons.stage(0.999)
         assert(s0.opacity == 0 && s0.travel == 0 && sMid.travel == 1 && sMid.opacity == 1 && sEnd.opacity < 0.01)

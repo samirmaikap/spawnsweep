@@ -100,6 +100,7 @@ enum Scanner {
         // 3. Which agent made each resource?
         var owner: [String: (folder: String, agent: Agent, strength: LinkStrength)] = [:]
         var hosts: [String: (agent: Agent, pid: Int32)] = [:]
+        var untimed = Set<String>()   // resource ids that can't pull a simulator into their session
         for r in resources {
             guard let root = r.rootPid, let start = r.processes.first?.start else { continue }
             if let a = agentAncestor(root), let info = agentFolder[a] {
@@ -108,12 +109,12 @@ enum Scanner {
             } else if let m = marks[String(root)] {
                 owner[r.id] = (m.folder, m.agent, .strong)
             } else if let cwd = r.cwd, let host = hostApp(root, table), case let folder = sessionRoot(cwd),
-                      folder.hasPrefix(home + "/") {
+                      mayGetAppLink(folder) {
                 // Started by an AI tool's app itself: linked weakly, like a worktree, and never remembered in
-                // `marks`, so it can't turn strong after the app quits. Only folders under home: an app's own
-                // headless browser runs in "/", which is no session.
+                // `marks`, so it can't turn strong after the app quits.
                 owner[r.id] = (folder, host.agent, .weak)
                 hosts[folder] = host
+                if !countsForSimulatorTiming(host.agent) { untimed.insert(r.id) }
             } else if let cwd = r.cwd, let (folder, agent) = worktreeFolder(cwd) {
                 // Only the folder ties it to an agent (one we may not see running, like the Codex app), so link it
                 // weakly: it's shown with the session but never stopped by a sweep, a rule or the end-of-session hook.
@@ -170,7 +171,8 @@ enum Scanner {
             }
             if (r.kind == .simulator || r.kind == .emulator), let booted = r.startedAt,
                let match = sessionResources.first(where: { _, rs in
-                   rs.contains { $0.kind == .server && abs(($0.startedAt ?? .distantPast).timeIntervalSince(booted)) < 120 } }) {
+                   rs.contains { $0.kind == .server && !untimed.contains($0.id)
+                       && abs(($0.startedAt ?? .distantPast).timeIntervalSince(booted)) < 120 } }) {
                 r.link = .weak
                 sessionResources[match.key, default: []].append(r)
                 continue
@@ -263,6 +265,16 @@ enum Scanner {
             }
         }
         return nil
+    }
+
+    /// Whether a server linked through this app may pull a booted simulator into its session by boot time. Not a code
+    /// editor's: its terminal runs the person's own work, and a session's simulator can be shut down with Xcode open.
+    static func countsForSimulatorTiming(_ host: Agent) -> Bool { host.tool.editorSupportFolder == nil }
+
+    /// Whether an app-started link may make `folder` a session: only folders under home, outside ~/Library. An app's
+    /// own headless browser runs in "/" or among its app data, which is no session.
+    static func mayGetAppLink(_ folder: String) -> Bool {
+        folder.hasPrefix(home + "/") && !folder.hasPrefix(home + "/Library/")
     }
 
     /// The process we treat as "the server": climb up through runtimes and package managers,
