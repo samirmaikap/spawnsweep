@@ -305,6 +305,8 @@ struct SpaceLensPage: View {
             home + "/.cocoapods": "CocoaPods cache. Rebuilt on demand", home + "/.gradle": "Gradle settings and caches",
             home + "/.android": "Android SDK and emulators", home + "/.claude": "Claude Code data", home + "/.codex": "Codex data",
             home + "/.docker": "Docker settings", home + "/.cursor": "Cursor data", home + "/.vscode": "VS Code extensions",
+            home + "/.gemini": "Antigravity and Gemini data", home + "/.antigravity": "Antigravity extensions",
+            home + "/.codeium": "Windsurf data", home + "/.kiro": "Kiro data", home + "/.copilot": "Copilot data",
         ]
         if let k = known[n.path] { return k }
         if (n.path as NSString).deletingLastPathComponent == home + "/Library/Developer/CoreSimulator/Devices" {
