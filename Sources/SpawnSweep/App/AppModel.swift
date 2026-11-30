@@ -385,7 +385,8 @@ final class AppModel {
     func reviewSweep() {
         let sessions = workspace.sessions.filter { !$0.sweepable.isEmpty }
         let rs = sessions.flatMap(\.sweepable)
-        let weak = workspace.sessions.filter { !$0.pinned && !$0.state.isActive }.flatMap { $0.resources.filter { $0.link == .weak } }
+        let weak = workspace.sessions.filter { !$0.pinned && !$0.state.isActive }
+            .flatMap { $0.resources.filter { $0.link == .weak && !$0.protected } }
         func count(_ kinds: Set<ResourceKind>) -> [Resource] { rs.filter { kinds.contains($0.kind) } }
         var items: [DialogItem] = []
         let servers = count([.server]), watchers = count([.watcher, .browser]), stacks = count([.stack])
@@ -404,17 +405,20 @@ final class AppModel {
                               confirmTitle: "Close sessions")
         spec.activityTitle = "End-of-day sweep · \(n) session\(n == 1 ? "" : "s")"
         let all = rs + weak
-        spec.action = { chosen in
-            let pick = all.filter { r in
-                chosen.contains(r.id) ||
-                (r.kind == .server && chosen.contains("server")) ||
-                ([.watcher, .browser].contains(r.kind) && chosen.contains("watcher")) ||
-                (r.kind == .tunnel && chosen.contains("tunnel"))
-            }
-            return Actions.stopAll(pick)
-        }
+        spec.action = { chosen in Actions.stopAll(Self.sweepPick(all, chosen: chosen)) }
         if n == 0 { spec.action = nil; spec.confirmTitle = "Done" }
         present(spec)
+    }
+
+    /// What a sweep stops for the ticked rows. A group row stands for strongly linked resources only; a weakly linked
+    /// one is stopped only when its own row is ticked.
+    nonisolated static func sweepPick(_ all: [Resource], chosen: Set<String>) -> [Resource] {
+        all.filter { r in
+            chosen.contains(r.id) || (r.link == .strong && (
+                (r.kind == .server && chosen.contains("server")) ||
+                ([.watcher, .browser].contains(r.kind) && chosen.contains("watcher")) ||
+                (r.kind == .tunnel && chosen.contains("tunnel"))))
+        }
     }
 
     func reviewClose(_ s: Session) {

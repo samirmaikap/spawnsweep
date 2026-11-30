@@ -113,7 +113,8 @@ enum Scanner {
                 // Started by an AI tool's app itself: linked weakly, like a worktree, and never remembered in
                 // `marks`, so it can't turn strong after the app quits.
                 owner[r.id] = (folder, host.agent, .weak)
-                hosts[folder] = host
+                // Where a code editor and another app both started something here, the other app speaks for the folder.
+                if hosts[folder] == nil || host.agent.tool.editorSupportFolder == nil { hosts[folder] = host }
                 if !countsForSimulatorTiming(host.agent) { untimed.insert(r.id) }
             } else if let cwd = r.cwd, let (folder, agent) = worktreeFolder(cwd) {
                 // Only the folder ties it to an agent (one we may not see running, like the Codex app), so link it
@@ -146,12 +147,19 @@ enum Scanner {
         // 6. Sessions: one per folder with a live agent or agent-made leftovers.
         var folders: [String: (agent: Agent, pids: [Int32])] = [:]
         for (pid, info) in agentFolder { folders[info.folder, default: (info.agent, [])].pids.append(pid) }
-        for (_, o) in owner where folders[o.folder] == nil { folders[o.folder] = (o.agent, []) }
+        // Strong links go first, so an agent's own leftovers name the folder before any weak link can.
+        for o in owner.values.sorted(by: { $0.strength == .strong && $1.strength == .weak }) where folders[o.folder] == nil {
+            folders[o.folder] = (o.agent, [])
+        }
+        let strongFolders = Set(owner.values.filter { $0.strength == .strong }.map(\.folder))
         // While the app runs, its session isn't "ended": we can't see when that chat closes.
-        for (folder, host) in hosts where folders[folder]?.pids.isEmpty != false { folders[folder] = (host.agent, [host.pid]) }
+        for (folder, host) in hosts where folders[folder]?.pids.isEmpty != false
+            && holdsSessionOpen(host.agent, hasStrongLink: strongFolders.contains(folder)) {
+            folders[folder] = (host.agent, [host.pid])
+        }
         // Only a live agent or a remembered agent child proves a folder's Docker stack is the session's. Next to an
         // app-started server or a bare worktree, anyone may have started it, so it's linked weakly and sweeps skip it.
-        let proven = Set(agentFolder.values.map(\.folder)).union(owner.values.filter { $0.strength == .strong }.map(\.folder))
+        let proven = Set(agentFolder.values.map(\.folder)).union(strongFolders)
 
         var sessionResources: [String: [Resource]] = [:]
         var unattached: [Resource] = []
@@ -275,6 +283,12 @@ enum Scanner {
     /// own headless browser runs in "/" or among its app data, which is no session.
     static func mayGetAppLink(_ folder: String) -> Bool {
         folder.hasPrefix(home + "/") && !folder.hasPrefix(home + "/Library/")
+    }
+
+    /// Whether the app that started something in a folder keeps its session from reading as ended while the app runs.
+    /// Not a code editor in a folder where an agent left something running: that would keep the leftovers from cleanup.
+    static func holdsSessionOpen(_ host: Agent, hasStrongLink: Bool) -> Bool {
+        !hasStrongLink || host.tool.editorSupportFolder == nil
     }
 
     /// The process we treat as "the server": climb up through runtimes and package managers,
