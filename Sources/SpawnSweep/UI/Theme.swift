@@ -288,6 +288,7 @@ struct Canvas: View {
             Circle().fill(Theme.glow3.opacity(0.55)).frame(width: 380).blur(radius: 110).offset(x: 420, y: 380)
         }
         .clipped()   // the glows must not spill over the sidebar
+        .allowsHitTesting(false)   // clipping doesn't limit clicks: unseen overflow would take the sidebar's
         .ignoresSafeArea()
     }
 }
