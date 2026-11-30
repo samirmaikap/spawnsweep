@@ -345,6 +345,7 @@ extension CLI {
         assert(seen.update(["a", "b", "c"], at: at(56)) == ["c"], "a restart wasn't announced")
 
         Edition.pro?.selfTest()
+        AgentCatalog.selfTest()
         DiskScanner.selfTestWorktrees()
         selfTestScanJSON()
         print("selftest OK")

@@ -8,19 +8,16 @@ enum Agent: String, Codable, CaseIterable, Hashable {
     case claude = "Claude"          // worktree made by Claude, app or CLI unknown
     case codex = "Codex"
     case cursor = "Cursor"
+    case vscode = "VS Code"
+    case antigravity = "Antigravity"
+    case windsurf = "Windsurf"
+    case kiro = "Kiro"
     case gemini = "Gemini"
+    case copilotCLI = "Copilot CLI"
     case aider = "Aider"
+    case opencode = "OpenCode"
+    case conductor = "Conductor"
     case terminal = "Terminal"
-
-    /// SF Symbol used in rows and session tiles.
-    var symbol: String {
-        switch self {
-        case .claudeCode, .claude: return "asterisk"
-        case .claudeApp: return "bubble.left"
-        case .cursor: return "cursorarrow"
-        default: return "terminal"
-        }
-    }
 }
 
 // MARK: - Sessions
