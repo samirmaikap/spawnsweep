@@ -163,9 +163,8 @@ struct WorktreeCard: View {
 
     /// Mirrors what Actions.pushAndRecycle accepts, so the button never leads to a guaranteed refusal.
     private func canPush(_ w: Worktree) -> Bool {
-        guard case .unpushed = w.status, w.appMadeBy != .claude, let b = w.branch else { return false }
-        let defaultName = w.defaultBranch?.split(separator: "/").last.map(String.init)
-        return b != defaultName && !["main", "master"].contains(b)
+        guard case .unpushed = w.status, w.appMadeBy != .claude, w.branch != nil else { return false }
+        return !w.onNeverPushedBranch
     }
 
     /// One action per row: removal when it's safe, push first when it isn't pushed, otherwise slim.

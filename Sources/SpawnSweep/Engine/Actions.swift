@@ -253,10 +253,7 @@ enum Actions {
     /// Pushes the branch, verifies the remote has exactly this commit, then recycles. Any failure keeps the worktree.
     static func pushAndRecycle(_ w: Worktree) -> Result<BinEntry, WorktreeError> {
         guard let branch = w.branch else { return .failure(.refused("This worktree isn't on a branch, so there's nothing to push.")) }
-        let defaultName = w.defaultBranch?.split(separator: "/").last.map(String.init)
-        if branch == defaultName || ["main", "master"].contains(branch) {
-            return .failure(.refused("SpawnSweep never pushes to \(branch)."))
-        }
+        if w.onNeverPushedBranch { return .failure(.refused("SpawnSweep never pushes to \(branch).")) }
         let changes = Shell.run("git", ["-C", w.path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"], timeout: 20)
         guard changes.ok else { return .failure(.refused("Couldn't read this worktree's git status, so it stays.")) }
         if !changes.out.isEmpty { return .failure(.refused("Commit or stash local changes first.")) }

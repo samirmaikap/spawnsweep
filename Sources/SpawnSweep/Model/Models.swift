@@ -263,6 +263,16 @@ struct Worktree: Identifiable, Hashable, Codable {
     var envFiles: [String] = []
     var defaultBranch: String?
 
+    /// SpawnSweep never pushes `main`, `master` or the repo's default branch. `defaultBranch` is a local name (`develop`)
+    /// or, from origin's HEAD, `origin/<branch>`; git writes that `remotes/origin/…` or `refs/remotes/origin/…` when the
+    /// shorter name is ambiguous. Only that prefix is the remote's, so `release/v2` keeps its slash. The value is also
+    /// compared as it stands: a local name that merely looks like a remote one is refused under both readings.
+    var onNeverPushedBranch: Bool {
+        guard let branch else { return false }
+        return ["main", "master"].contains(branch)
+            || ["", "origin/", "remotes/origin/", "refs/remotes/origin/"].contains { defaultBranch == $0 + branch }
+    }
+
     /// The agent app that made this worktree, going by its path. A saved chat in that app may still point here.
     var appMadeBy: Agent? {
         AgentCatalog.tools.first { $0.tool.appMadeWorktrees && $0.tool.worktreeMarker.map(path.contains) == true }
