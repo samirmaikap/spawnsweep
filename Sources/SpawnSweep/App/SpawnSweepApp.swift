@@ -31,7 +31,7 @@ struct SpawnSweepApp: App {
                 .preferredColorScheme(.light)
                 .onAppear {
                     model.start()
-                    if !model.prefs.onboarded { model.go(.welcome) }
+                    if !model.prefs.onboarded, AppModel.debugPage == nil { model.go(.welcome) }
                 }
         }
         .windowStyle(.hiddenTitleBar)

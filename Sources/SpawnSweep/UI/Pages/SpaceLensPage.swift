@@ -133,7 +133,7 @@ struct SpaceLensPage: View {
             .frame(height: 480)
             footer
         }
-        .clay(radius: 30, fill: Theme.heroGradient, glass: false)
+        .clay(radius: 30, tint: Theme.heroTint, glass: false)
     }
 
     private var list: some View {
@@ -437,7 +437,7 @@ struct GatherMoons: View {
                 ForEach(0..<Self.moons.count, id: \.self) { i in
                     moon(i, t: t)
                 }
-                Moon(size: 110, rings: false).scaleEffect(breathe)
+                Moon(size: 110).scaleEffect(breathe)
             }
         }
         .accessibilityHidden(true)

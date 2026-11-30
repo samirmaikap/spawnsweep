@@ -13,7 +13,7 @@ struct WelcomePage: View {
             PageHeader(title: "A softer landing for your Mac.", subtitle: "A few permissions. Then a clear view of what's running.")
 
             VStack(spacing: 12) {
-                Moon(size: 110, rings: false).padding(.bottom, 18)
+                Moon(size: 110).padding(.bottom, 18)
                 Text("Your code stays yours.").heading(24)
                 Text("SpawnSweep finds agent leftovers locally. Every cleanup starts with a preview.")
                     .font(.system(size: 14)).foregroundStyle(Theme.secondary)
@@ -21,7 +21,7 @@ struct WelcomePage: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 44)
-            .clay(radius: 30, fill: Theme.heroGradient)
+            .clay(radius: 30, tint: Theme.heroTint)
 
             Panel(title: "Set up your workspace") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 236), spacing: 16, alignment: .top)], spacing: 16) {

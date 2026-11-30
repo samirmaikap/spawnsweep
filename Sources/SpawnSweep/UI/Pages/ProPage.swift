@@ -58,7 +58,7 @@ struct ProBanner: View {
             }
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clay(radius: 26, fill: Theme.heroGradient)
+            .clay(radius: 26, tint: Theme.heroTint)
         }
     }
 }
@@ -83,7 +83,7 @@ struct SidebarProCard: View {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 9)
-                .background(ClayBackground(radius: 16, fill: AnyShapeStyle(Theme.heroGradient), glass: false, raised: selected))
+                .background(ClayBackground(radius: 16, tint: Theme.heroTint, glass: false, raised: selected))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.lilacText.opacity(selected ? 0.5 : 0.2)))
                 .contentShape(Rectangle())
             }
@@ -170,7 +170,7 @@ struct ProPage: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 30, fill: Theme.heroGradient)
+        .clay(radius: 30, tint: Theme.heroTint)
     }
 
     private func valueTile(_ symbol: String, _ tone: ClayTone, _ value: String, _ label: String, _ note: String,

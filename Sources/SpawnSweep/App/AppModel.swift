@@ -96,7 +96,16 @@ struct DialogSpec: Identifiable {
 @MainActor
 @Observable
 final class AppModel {
-    var page: Page = .sessions
+    /// DEBUG builds only: `SPAWNSWEEP_PAGE=storage` picks the first page shown, for screenshots.
+    nonisolated static var debugPage: Page? {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["SPAWNSWEEP_PAGE"].flatMap(Page.init(rawValue:))
+        #else
+        return nil
+        #endif
+    }
+
+    var page: Page = AppModel.debugPage ?? .sessions
     var sessionDetail: String?          // session folder
     var repoDetail: String?             // repo path
     var worktreeFilter: WorktreeFilter = .all
