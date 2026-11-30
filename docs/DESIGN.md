@@ -81,10 +81,11 @@ Settings is pinned at the bottom. Above it, the storage panel: free space, a bar
 - Connections: status and setup steps; distinguish observing sessions from installing cleanup hooks.
 - Safety: public tunnels, env-file locations, protected resources. Never display secret values.
 - Activity: chronological; what changed and which recovery actions exist.
+- Menu bar popover: Home in brief. Open tunnels first, then the storage panel's title and bar, three figures (Running, Idle, Safe to clean) and up to three of Home's rows, with Stop only on idle ones and "Protected" where nothing may be stopped. Free Up Space is its one primary; Stop All Idle and Open SpawnSweep sit under it.
 
 ## 7. Components
 
-One role per button: one solid orange primary per screen; an orange-tinted action capsule with an icon for Stop, Shut Down and Stop All Idle; a quiet glass capsule for secondary actions and any action on an active session; solid rose for security actions such as Stop Tunnel. Navigation = minimal chrome. Labels: Review cleanup, Free port, Stop stack, Slim worktree, Restore worktree, Push & remove.
+One role per button: one solid orange primary per screen; an orange-tinted action capsule with an icon for Stop, Shut Down and Stop All Idle; a quiet glass capsule for secondary actions and any action on an active session; solid rose for security actions such as Stop Tunnel and for confirming a permanent delete. Navigation = minimal chrome. Labels: Review cleanup, Free port, Stop stack, Slim worktree, Restore worktree, Push & remove.
 
 Resource rows: Icon → name → ownership/context → value → action. Switches for persistent preferences, buttons for immediate actions. SF Symbols, restrained outline style.
 

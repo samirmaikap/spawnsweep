@@ -174,6 +174,7 @@ extension CLI {
         assert(Theme.contrast(Hex.lilacText, Hex.lilacFill) >= 4.5, "lilac text on lilac tint")
         assert(Theme.contrast(Hex.roseText, Hex.roseFill) >= 4.5, "rose text on rose tint")
         assert(Theme.contrast(Hex.keepText, Hex.tint) >= 4.5, "keep text on neutral tint")
+        assert(Theme.contrast(Hex.onAccent, Hex.rose) >= 4.5, "white on the rose button")
 
         // Prefs: every field survives a round trip (catches a field missing from the tolerant decoder) ...
         var full = Prefs()
@@ -626,5 +627,63 @@ extension CLI {
         let offered: [String] = close.map(\.id), checks: [Bool] = close.map(\.checked)
         assert(offered == ["m", "named", "sim:S2"], "close offers: \(offered)")
         assert(checks == [true, false, true])
+
+        // Close session refuses a pinned or an active session, whichever screen asks.
+        let refused = AppModel.closeDialog(pinned)
+        assert(refused.action == nil, "Close session would stop a pinned session")
+        assert(refused.confirmTitle == "OK", "a pinned session: \(refused.confirmTitle)")
+        let reason: String = refused.warning ?? ""
+        assert(reason.hasPrefix("pinned is pinned, so it stays running."), "a pinned session: \(reason)")
+        let working = AppModel.closeDialog(decize)
+        assert(working.action == nil, "Close session would stop an active session")
+        assert(working.warning == "This session is active. Close it in Claude Code first.")
+        assert(AppModel.closeDialog(codex).action != nil, "an ended session can't be closed")
+
+        // The menu bar popover: at most three of Home's rows, running first, with one place kept for Idle.
+        func rows(_ n: Int, _ tag: String) -> [HomeRow] {
+            (0..<n).map { HomeRow(id: tag + String($0), title: tag, detail: "", who: "", symbol: "moon", chips: [], memoryBytes: 0,
+                                  live: false, kind: .session(tag)) }
+        }
+        func picks(_ running: Int, _ idle: Int) -> [String] {
+            HomeSections.popoverLines(running: rows(running, "r"), idle: rows(idle, "i")).map(\.row.id)
+        }
+        assert(picks(3, 3) == ["r0", "r1", "i0"], "popover lines: \(picks(3, 3))")
+        assert(picks(1, 4) == ["r0", "i0", "i1"], "popover lines: \(picks(1, 4))")
+        assert(picks(0, 4) == ["i0", "i1", "i2"], "popover lines: \(picks(0, 4))")
+        assert(picks(5, 0) == ["r0", "r1", "r2"], "popover lines: \(picks(5, 0))")
+        assert(picks(0, 0).isEmpty)
+        let marked: [Bool] = HomeSections.popoverLines(running: rows(3, "r"), idle: rows(3, "i")).map(\.idle)
+        assert(marked == [false, false, true], "a running line would offer Stop: \(marked)")
+
+        // Each line says who and what in a few words, and the figures are Home's.
+        let briefs: [String] = running.map { $0.brief() }
+        assert(briefs == ["Claude Code · :3000", "Antigravity · :4321", "Node server · :8080 · :8081 · +1"], "running: \(briefs)")
+        let idleBriefs: [String] = idle.map { $0.brief() }
+        assert(idleBriefs == ["Booted 3h 0m ago · iOS 26.0", "Codex ended · :5173"], "idle: \(idleBriefs)")
+        let keptBrief: String = term?.brief() ?? ""
+        assert(keptBrief == "Codex ended, stays running · :6002", "kept: \(keptBrief)")
+        let narrow: String = running[2].brief(chips: 1)
+        assert(narrow == "Node server · :8080 · +2", "a line too long for the popover: \(narrow)")
+        func figures(_ scanned: Bool, _ running: Int, _ idle: Int, _ freeable: Int64, _ measured: Bool) -> [String] {
+            HomeSections.popoverStats(scanned: scanned, running: running, idle: idle, freeable: freeable, measured: measured).map(\.value)
+        }
+        let labels: [String] = HomeSections.popoverStats(scanned: true, running: 0, idle: 0, freeable: 0, measured: true).map(\.label)
+        assert(labels == ["Running", "Idle", "Safe to clean"])
+        assert(figures(true, 3, 2, 186 * gb, true) == ["3", "2", "186 GB"])
+        assert(figures(false, 0, 0, 0, false) == ["…", "…", "…"], "a zero shown before anything was measured")
+        assert(figures(true, 0, 0, 0, true) == ["0", "0", "0 MB"])
+        assert(figures(true, 1, 0, 5 * gb, false) == ["1", "0", "5.0 GB"], "what the first disk scan has found is hidden")
+
+        // Protected means no Stop, on Home and in the popover alike.
+        func isOff(_ row: HomeRow?, _ ws: Workspace, _ ports: [Int]) -> Bool? {
+            row.map { HomeSections.isProtected(HomeSections.resources(of: $0, idle: false, in: ws), of: $0, in: ws, ports: ports) }
+        }
+        assert(isOff(lists.running.first { $0.title == "pinned" }, full, []) == true, "a pinned session offers Stop")
+        assert(isOff(db, leftovers, [6102]) == true, "a protected port offers Stop")
+        assert(isOff(running.first, ws, [6102]) == false)
+
+        // A narrow Ports tile shows one port and still says how many more.
+        assert(HomeRow.capped([":1", ":2", ":3"], 1) == [":1", "+2"])
+        assert(HomeRow.capped([":1"], 1) == [":1"])
     }
 }

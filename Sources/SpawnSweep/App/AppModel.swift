@@ -156,6 +156,10 @@ final class AppModel {
     var attentionSessions: [Session] { workspace.sessions.filter(\.needsAttention) }
     /// What nothing seems to be using right now: Home's Idle section, and what a sweep previews.
     var idleSet: IdleSet { HomeSections.idleSet(workspace, finished: finishedSessions, idleSims: idleSimulators) }
+    /// Home's two lists as the latest scan has them. Home and the menu bar popover both read these, so they agree.
+    var homeSections: (scanned: Bool, running: [HomeRow], idle: [HomeRow]) {
+        HomeSections.split(workspace, finished: finishedSessions, idleSims: idleSimulators)
+    }
     /// What a sweep stops with the rows it ticks by default.
     var sweepResources: [Resource] { idleSet.resources }
     var reclaimableDisk: Int64 { disk.slimBytes + disk.buildBytes }
@@ -464,8 +468,16 @@ final class AppModel {
             .map { DialogItem(id: $0.id, label: $0.title, detail: Fmt.bytes($0.memoryBytes), checked: $0.link == .strong) }
     }
 
-    func reviewClose(_ s: Session) {
-        let items = Self.closeItems(s)
+    func reviewClose(_ s: Session) { present(Self.closeDialog(s)) }
+
+    /// Why a pinned session isn't stopped, whichever action asked.
+    nonisolated private static func pinnedReason(_ s: Session) -> String {
+        "\(s.project) is pinned, so it stays running. Unpin the session first if you want to stop it."
+    }
+
+    /// "Close session"'s preview. A pinned or an active session gets the reason and no action.
+    nonisolated static func closeDialog(_ s: Session) -> DialogSpec {
+        let items = closeItems(s)
         var spec = DialogSpec(title: "Close \(s.project)?",
                               subtitle: "Stop what this session started. Your code and local changes stay in place.",
                               items: items,
@@ -473,12 +485,16 @@ final class AppModel {
                               confirmTitle: "Close session")
         let kept = s.resources.filter(\.protected)
         if !kept.isEmpty { spec.notes.append("On a protected port, so it keeps running: " + kept.map(\.title).joined(separator: ", ") + ".") }
-        if s.state.isActive { spec.warning = "This session is active. Close it in \(s.agent.rawValue) first." ; spec.action = nil; spec.confirmTitle = "OK"; present(spec); return }
+        if s.pinned || s.state.isActive {
+            spec.warning = s.pinned ? pinnedReason(s) : "This session is active. Close it in \(s.agent.rawValue) first."
+            spec.confirmTitle = "OK"
+            return spec
+        }
         spec.activityTitle = "Closed \(s.project) · \(s.agent.rawValue)"
         let rs = s.resources.filter { !$0.protected }
         spec.action = { chosen in Actions.stopAll(rs.filter { chosen.contains($0.id) }) }
         if items.isEmpty { spec.action = nil; spec.confirmTitle = "OK" }
-        present(spec)
+        return spec
     }
 
     func reviewStop(_ r: Resource) {
@@ -501,7 +517,7 @@ final class AppModel {
         }
         if r.ports.contains(where: isProtected(port:)) || (owner?.pinned ?? false) {
             spec.warning = (owner?.pinned ?? false)
-                ? "\(owner!.project) is pinned, so it stays running. Unpin the session first if you want to stop it."
+                ? Self.pinnedReason(owner!)
                 : "Port :\(r.ports.first { isProtected(port: $0) } ?? 0) is protected. Remove it from the protected list on the Safety page first."
             spec.action = nil
             spec.confirmTitle = "OK"

@@ -40,7 +40,8 @@ struct MacOverviewPage: View {
 
     // MARK: - Storage
 
-    private static let junkColor = ClayTone.peach.glyph, largeColor = ClayTone.sand.glyph, devColor = ClayTone.lilac.glyph
+    // Dark brown, not the neutral tone's glyph: that one is too close to the grey of "Everything else".
+    private static let junkColor = ClayTone.peach.glyph, largeColor = Theme.text, devColor = ClayTone.lilac.glyph
     private static let otherColor = Theme.barNeutral, freeColor = Theme.barTrack
 
     private var storageHero: some View {
@@ -102,7 +103,7 @@ struct MacOverviewPage: View {
     private var memoryPanel: some View {
         let m = model.system.memory
         let free = max(0, m.total - m.used - m.cached)
-        let colors: [Color] = [Theme.accent, ClayTone.lilac.glyph, ClayTone.sky.glyph, Theme.barNeutral]
+        let colors: [Color] = [Theme.accent, ClayTone.lilac.glyph, Theme.text, Theme.barNeutral]
         return Panel(title: "Memory", boxed: true, trailing: { pressureBadge(m.pressure) }) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(mem(m.used)).font(.system(size: 30)).tracking(-0.6).monospacedDigit()

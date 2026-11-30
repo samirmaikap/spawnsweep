@@ -205,7 +205,7 @@ struct ProPage: View {
 
     private var comparison: some View {
         let rows: [(String, Bool)] = [
-            ("Sessions, ports, resources and the menu bar", true),
+            ("Home and the menu bar", true),
             ("Worktrees: slim, recycle, restore", true),
             ("Disk and memory overview, junk and large-file scans", true),
             ("Autopilot dry runs and Run now", true),

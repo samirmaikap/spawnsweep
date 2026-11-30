@@ -5,7 +5,7 @@ struct HomePage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let home = HomeSections.split(model.workspace, finished: model.finishedSessions, idleSims: model.idleSimulators)
+        let home = model.homeSections
         PageScroll(spacing: 22, footer: false, insets: .home) {
             HomeHeader()
             ForEach(model.workspace.tunnels) { TunnelBanner(tunnel: $0) }
@@ -33,8 +33,7 @@ struct HomePage: View {
     private func idle(_ rows: [HomeRow]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeading(title: "Idle", subtitle: "Still running, but nothing is using them.") {
-                Button { model.reviewSweep() } label: { Label("Stop All Idle · \(rows.count)", systemImage: "stop.fill") }
-                    .buttonStyle(.action)
+                StopAllIdleButton(count: rows.count)
             }
             RowCard(items: rows) { HomeRowView(row: $0, idle: true) }
         }
@@ -156,12 +155,15 @@ private struct FreeSpaceCard: View {
         .clay(radius: 26, tint: Theme.heroTint)
     }
 
+    /// Redrawn on a timer: nothing else changes while "Scanned just now" gets older.
     private var heading: some View {
-        let note: String = model.diskUpdatedAt.map { "Scanned " + Fmt.ago($0) } ?? "First scan running"
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("Free up space").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            Text("· " + note).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let note: String = model.diskUpdatedAt.map { "Scanned " + Fmt.ago($0) } ?? "First scan running"
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Free up space").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text("· " + note).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+            }
         }
     }
 
@@ -198,9 +200,8 @@ private struct HomeRowView: View {
 
     private var listed: [Resource] { HomeSections.resources(of: row, idle: idle, in: model.workspace) }
 
-    /// A pinned session, or something listed on a protected port: nothing to press.
     private var isProtected: Bool {
-        session?.pinned == true || listed.contains { $0.ports.contains(where: model.isProtected(port:)) }
+        HomeSections.isProtected(listed, of: row, in: model.workspace, ports: model.prefs.protectedPorts)
     }
 
     /// Where it runs: a session's folder and branch, or a loose resource's command or folder.
@@ -234,20 +235,16 @@ private struct HomeRowView: View {
     @ViewBuilder private var action: some View {
         if isProtected {
             Badge(text: "Protected", symbol: "lock.fill").allowsHitTesting(false)   // a click on it still opens the session
-        } else if case .session = row.kind {
-            if let s = session { sessionButton(s) }
-        } else if let r = listed.first {
-            stopButton(r)
+        } else if !idle, case .session = row.kind {
+            if let s = session { runningButton(s) }
+        } else {
+            RowStopButton(row: row)
         }
     }
 
-    @ViewBuilder private func sessionButton(_ s: Session) -> some View {
-        if idle {
-            // "Close session" ticks exactly what this row lists, and offers weak links unticked.
-            Button { model.reviewClose(s) } label: { Label("Stop", systemImage: "stop.fill") }
-                .buttonStyle(.action)
-                .accessibilityLabel("Stop what \(s.project) left running")
-        } else if !s.state.isActive && !row.isLeftOut {
+    /// A session under Running now: quiet, and it always asks first.
+    @ViewBuilder private func runningButton(_ s: Session) -> some View {
+        if !s.state.isActive && !row.isLeftOut {
             Button("Stop…") { model.reviewClose(s) }.buttonStyle(.quiet).accessibilityLabel("Stop \(s.project)…")
         } else if listed.count == 1 {
             Button("Stop…") { model.reviewStop(listed[0]) }.buttonStyle(.quiet).accessibilityLabel("Stop \(listed[0].title)…")
@@ -264,24 +261,60 @@ private struct HomeRowView: View {
         }
     }
 
-    private func stopButton(_ r: Resource) -> some View {
-        let device = r.kind == .simulator || r.kind == .emulator
-        return Button { model.reviewStop(r) } label: {
-            Label(device ? "Shut Down" : "Stop", systemImage: device ? "power" : "stop.fill")
-        }
-        .buttonStyle(.action)
-        .accessibilityLabel((device ? "Shut down " : "Stop ") + r.title)
-    }
-
     @ViewBuilder private var protectMenu: some View {
         let ports: [Int] = Set(listed.flatMap(\.ports)).sorted()
         ForEach(ports, id: \.self) { port in
-            Button((model.isProtected(port: port) ? "Unprotect port :" : "Protect port :") + String(port)) {
+            Button((model.isProtected(port: port) ? "Unprotect Port :" : "Protect Port :") + String(port)) {
                 model.toggleProtected(port: port)
             }
         }
     }
 }
+
+// MARK: - Stop actions, shared with the menu bar popover
+
+/// Stop or Shut Down for one row: a session under Idle closes, and a loose resource or a simulator stops on its own.
+/// Each opens its preview. `run` lets the popover bring the main window forward first.
+/// Not for a session under Running now, which only gets the quiet "Stop…".
+struct RowStopButton: View {
+    @Environment(AppModel.self) private var model
+    let row: HomeRow
+    var run: (@escaping () -> Void) -> Void = { $0() }
+
+    var body: some View {
+        if case .session(let folder) = row.kind {
+            // "Close session" ticks exactly what an Idle row lists, and offers weak links unticked.
+            if let s = model.session(folder) {
+                button("Stop", "stop.fill", says: "Stop what \(s.project) left running") { model.reviewClose(s) }
+            }
+        } else if let r = HomeSections.resources(of: row, idle: false, in: model.workspace).first {
+            let device = r.kind == .simulator || r.kind == .emulator
+            button(device ? "Shut Down" : "Stop", device ? "power" : "stop.fill",
+                   says: (device ? "Shut down " : "Stop ") + r.title) { model.reviewStop(r) }
+        }
+    }
+
+    private func button(_ title: String, _ symbol: String, says: String, _ review: @escaping () -> Void) -> some View {
+        Button { run(review) } label: { Label(title, systemImage: symbol) }
+            .buttonStyle(.action)
+            .accessibilityLabel(says)
+    }
+}
+
+/// The sweep of everything under Idle. The count is Idle's rows, simulators a sweep leaves unticked included; the
+/// preview decides what is ticked.
+struct StopAllIdleButton: View {
+    @Environment(AppModel.self) private var model
+    let count: Int
+    var run: (@escaping () -> Void) -> Void = { $0() }
+
+    var body: some View {
+        Button { run { model.reviewSweep() } } label: { Label("Stop All Idle · \(count)", systemImage: "stop.fill") }
+            .buttonStyle(.action)
+    }
+}
+
+// MARK: - Shared rows
 
 /// One line in a glass list: tile, name and detail, chips and memory. Its action is laid over the space kept at the
 /// right end, so the line itself can be a button. Shared with the session detail.
@@ -290,6 +323,8 @@ struct LineRow: View {
     var live = false
     let title: String
     let detail: String
+    /// How many lines the detail may take; nil shows all of it.
+    var detailLines: Int? = 2
     var note: String?
     var chips: [String] = []
     var value = ""
@@ -317,7 +352,7 @@ struct LineRow: View {
                 .lineLimit(1).truncationMode(.middle)
             HStack(spacing: 5) {
                 if live { Circle().fill(Theme.accentBright).frame(width: 6, height: 6).accessibilityHidden(true) }
-                Text(detail).lineLimit(2)
+                Text(detail).lineLimit(detailLines).fixedSize(horizontal: false, vertical: detailLines == nil)
             }
             .font(.system(size: 12)).foregroundStyle(Theme.secondary)
             if let note {

@@ -4,6 +4,10 @@ import SwiftUI
 /// It reads `model` from the environment and takes the width it's given, so it also works outside the sidebar.
 struct StorageBar: View {
     @Environment(AppModel.self) private var model
+    /// The menu bar popover shows the title row and the bar alone: no caption and no panel.
+    var bare = false
+    /// Wraps the click, so the popover can bring the main window forward first.
+    var run: (@escaping () -> Void) -> Void = { $0() }
 
     var body: some View {
         let v = model.system.volume
@@ -12,7 +16,7 @@ struct StorageBar: View {
         let free = "\(Self.size(v.free)) free"
         let caption = Self.caption(total: v.total, free: v.free, freeable: model.reclaimableDisk)
         let summary = known ? "\(free) of \(Self.size(v.total))" : caption
-        Button { model.go(.home) } label: {
+        Button { run { model.go(.home) } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Macintosh HD").font(.system(size: 12, weight: .semibold))
@@ -21,22 +25,25 @@ struct StorageBar: View {
                 }
                 .foregroundStyle(Theme.text)
                 bar(v, freeable: Self.freeable(model.reclaimableDisk, used: v.used))
-                // Finder's sizes can carry two decimals, too wide for the sidebar on one line.
-                ViewThatFits(in: .horizontal) {
-                    Text(caption)
-                    Text(caption.replacingOccurrences(of: " · ", with: "\n"))
+                if !bare {
+                    // Finder's sizes can carry two decimals, too wide for the sidebar on one line.
+                    ViewThatFits(in: .horizontal) {
+                        Text(caption)
+                        Text(caption.replacingOccurrences(of: " · ", with: "\n"))
+                    }
+                    .font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 }
-                .font(.system(size: 11)).foregroundStyle(Theme.secondary)
             }
             .monospacedDigit()
-            .padding(14)
-            .background(Theme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(bare ? 0 : 14)
+            .background(Theme.surface.opacity(bare ? 0 : 0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(summary)
         .accessibilityLabel("Macintosh HD, \(summary)")
         .accessibilityValue(known ? caption : "")
+        .accessibilityHint("Opens Home")
     }
 
     /// Used space from the left, with the part that can be freed laid over its right end.
