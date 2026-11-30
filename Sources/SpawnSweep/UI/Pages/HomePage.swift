@@ -196,20 +196,10 @@ private struct HomeRowView: View {
         return nil
     }
 
-    /// What the row lists: an idle session's row only what a sweep stops.
-    private var listed: [Resource] {
-        switch row.kind {
-        case .session: return (idle ? session?.sweepable : session?.resources) ?? []
-        case .resource(let r): return [r]
-        case .device(let d): return model.workspace.unattached.filter { $0.id == "sim:\(d.udid)" }
-        }
-    }
-
-    /// Everything the row's session or resource has running, listed or not.
-    private var everything: [Resource] { session?.resources ?? listed }
+    private var listed: [Resource] { HomeSections.resources(of: row, idle: idle, in: model.workspace) }
 
     /// A pinned session, or something listed on a protected port: nothing to press.
-    private var isKept: Bool {
+    private var isProtected: Bool {
         session?.pinned == true || listed.contains { $0.ports.contains(where: model.isProtected(port:)) }
     }
 
@@ -229,7 +219,7 @@ private struct HomeRowView: View {
 
     @ViewBuilder private var line: some View {
         let content = LineRow(symbol: row.symbol, live: row.live, title: row.title, detail: row.detail,
-                              note: everything.compactMap(\.restartNote).first, chips: row.visibleChips,
+                              note: listed.compactMap(\.restartNote).first, chips: row.visibleChips,
                               value: row.memoryBytes > 0 ? Fmt.bytes(row.memoryBytes) : "")
         if case .session(let folder) = row.kind {
             Button { model.openSession(folder) } label: { content }
@@ -242,7 +232,7 @@ private struct HomeRowView: View {
     }
 
     @ViewBuilder private var action: some View {
-        if isKept {
+        if isProtected {
             Badge(text: "Protected", symbol: "lock.fill").allowsHitTesting(false)   // a click on it still opens the session
         } else if case .session = row.kind {
             if let s = session { sessionButton(s) }
@@ -257,14 +247,15 @@ private struct HomeRowView: View {
             Button { model.reviewClose(s) } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(.action)
                 .accessibilityLabel("Stop what \(s.project) left running")
-        } else if !s.state.isActive {
+        } else if !s.state.isActive && !row.isLeftOut {
             Button("Stop…") { model.reviewClose(s) }.buttonStyle(.quiet).accessibilityLabel("Stop \(s.project)…")
-        } else if s.resources.count == 1 {
-            Button("Stop…") { model.reviewStop(s.resources[0]) }.buttonStyle(.quiet).accessibilityLabel("Stop \(s.resources[0].title)…")
+        } else if listed.count == 1 {
+            Button("Stop…") { model.reviewStop(listed[0]) }.buttonStyle(.quiet).accessibilityLabel("Stop \(listed[0].title)…")
         } else {
-            // An active session is never closed as a whole: pick one thing, then its own preview asks.
+            // An active session, or what a sweep leaves, is never closed as a whole ("Close session" would tick what
+            // this row doesn't list): pick one thing, then its own preview asks.
             Menu {
-                ForEach(s.resources) { r in Button(r.title + "…") { model.reviewStop(r) } }
+                ForEach(listed) { r in Button(r.title + "…") { model.reviewStop(r) } }
             } label: {
                 Text("Stop…")
             }
@@ -283,7 +274,7 @@ private struct HomeRowView: View {
     }
 
     @ViewBuilder private var protectMenu: some View {
-        let ports: [Int] = Set(everything.flatMap(\.ports)).sorted()
+        let ports: [Int] = Set(listed.flatMap(\.ports)).sorted()
         ForEach(ports, id: \.self) { port in
             Button((model.isProtected(port: port) ? "Unprotect port :" : "Protect port :") + String(port)) {
                 model.toggleProtected(port: port)

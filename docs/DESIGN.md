@@ -90,7 +90,7 @@ Resource rows: Icon → name → ownership/context → value → action. Switche
 
 ## 8. Interaction and safety
 
-Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. A sweep (Stop All Idle) stops exactly what Idle lists, so open, active and pinned sessions and protected ports stay out of it. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
+Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. A sweep (Stop All Idle) takes only what Idle lists, so open, active and pinned sessions and protected ports stay out of it. A simulator no session owns is offered unticked while an agent runs or for 30 minutes after it boots. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
 
 ## 9. Motion and feedback
 
