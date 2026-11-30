@@ -23,7 +23,7 @@ enum Theme {
         static let accentText: UInt32 = 0xB33F0B, accentFill: UInt32 = 0xFFE2CC
         static let lilacText: UInt32 = 0x5B4B9A, lilacFill: UInt32 = 0xEAE4F7
         static let keepText: UInt32 = 0x6F6258, tint: UInt32 = 0xF2EAE2
-        static let roseText: UInt32 = 0x9E3527, roseFill: UInt32 = 0xFBE3DF
+        static let roseText: UInt32 = 0x9E3527, roseFill: UInt32 = 0xFBE3DF, rose: UInt32 = 0xB83A2B
     }
 
     /// The canvas runs from `bg` at the top to `bgBottom`.
@@ -51,7 +51,7 @@ enum Theme {
     /// Security and warnings; `rose` is the button fill.
     static let roseText = Color(hex: Hex.roseText)
     static let roseFill = Color(hex: Hex.roseFill)
-    static let rose = Color(hex: 0xB83A2B)
+    static let rose = Color(hex: Hex.rose)
 
     static let tintStrong = Color(hex: 0xEADFD4)
     static let activeText = accentText
@@ -662,6 +662,7 @@ private struct CapsuleLabel<Fill: View>: View {
         configuration.label
             .labelStyle(CapsuleIconLabelStyle(large: large))
             .font(.system(size: large ? 15 : 12.5, weight: weight))
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)   // squeezed, it would wrap into a round blob
             .foregroundStyle(ink)
             .padding(.horizontal, large ? 20 : 12).padding(.vertical, large ? 11 : 6)
             .background { fill(enabled) }
@@ -728,8 +729,9 @@ struct ActionButtonStyle: ButtonStyle {
 
 /// Security actions such as Stop Tunnel: solid rose.
 struct DangerButtonStyle: ButtonStyle {
+    var large = false
     func makeBody(configuration: Configuration) -> some View {
-        CapsuleLabel(configuration: configuration, ink: .white) { _ in
+        CapsuleLabel(configuration: configuration, ink: Theme.onAccent, large: large) { _ in
             Capsule().fill(Theme.rose)
                 .overlay(Capsule().fill(Color.black.opacity(configuration.isPressed ? 0.12 : 0)))
                 .shadow(color: Theme.rose.opacity(0.3), radius: 8, y: 4)
@@ -1004,6 +1006,8 @@ struct EmptyState: View {
 
 struct Moon: View {
     var size: CGFloat = 250
+    /// The soft light around it. Off where the frame is too small to hold it and would cut it into a square.
+    var glow = true
 
     var body: some View {
         ZStack {
@@ -1014,7 +1018,7 @@ struct Moon: View {
             crater(0.28, width: 0.09, x: -0.05, y: -0.2)
         }
         .frame(width: size, height: size)
-        .shadow(color: Color(hex: 0xE07A3A).opacity(0.28), radius: size * 0.22, y: size * 0.1)
+        .shadow(color: Color(hex: 0xE07A3A).opacity(glow ? 0.28 : 0), radius: size * 0.22, y: size * 0.1)
         .accessibilityHidden(true)
     }
 
@@ -1035,7 +1039,7 @@ struct AppMark: View {
 @MainActor
 enum MenuBarIcon {
     static let image: NSImage = {
-        let r = ImageRenderer(content: Moon(size: 15).frame(width: 18, height: 18))
+        let r = ImageRenderer(content: Moon(size: 15, glow: false).frame(width: 18, height: 18))
         r.scale = 2
         let img = r.nsImage ?? NSImage()
         img.size = NSSize(width: 18, height: 18)

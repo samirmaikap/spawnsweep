@@ -163,13 +163,10 @@ struct DialogView: View {
     }
 }
 
+/// A permanent delete confirms in the rose capsule of the security actions, at dialog size.
 struct DestructiveButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22).padding(.vertical, 13)
-            .background(Theme.destructive.opacity(configuration.isPressed ? 0.85 : 1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        DangerButtonStyle(large: true).makeBody(configuration: configuration)
     }
 }
 

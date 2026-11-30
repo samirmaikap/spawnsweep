@@ -88,7 +88,8 @@ struct SessionDetailPage: View {
         let ports: [String] = Set(s.resources.flatMap(\.ports)).sorted().map { ":" + String($0) }
         return HStack(spacing: 16) {
             stat("Memory", Fmt.bytes(s.memoryBytes))
-            stat("Ports", ports.isEmpty ? "None" : HomeRow.capped(ports).joined(separator: " "))
+            stat("Ports", ports.isEmpty ? "None" : HomeRow.capped(ports).joined(separator: " "),
+                 narrow: ports.isEmpty ? nil : HomeRow.capped(ports, 1).joined(separator: " "))
             if let start = s.resources.compactMap(\.startedAt).min() {
                 stat("Running for", Fmt.duration(Date().timeIntervalSince(start)))
             }
@@ -96,10 +97,15 @@ struct SessionDetailPage: View {
         }
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
+    /// `narrow` stands in where `value` doesn't fit the tile, so the end of a list is never cut off.
+    private func stat(_ label: String, _ value: String, narrow: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.system(size: 12)).foregroundStyle(Theme.secondary)
-            Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                Text(value)
+                Text(narrow ?? value)
+            }
+            .font(.system(size: 18, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,6 +170,7 @@ struct SessionDetailPage: View {
             SectionHeading(title: s.isWorktree ? "Its worktree" : "Its folder")
             LineRow(symbol: s.isWorktree ? "arrow.triangle.branch" : "folder",
                     title: s.branch ?? (s.folder as NSString).lastPathComponent, detail: detail,
+                    detailLines: nil,   // the sentence about uncommitted changes is never cut off
                     value: tree?.sizeBytes.map(Fmt.bytes) ?? "")
                 .textSelection(.enabled)
                 .overlay(alignment: .trailing) {

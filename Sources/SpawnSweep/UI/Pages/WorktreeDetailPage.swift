@@ -223,7 +223,7 @@ struct WorktreeCard: View {
 
     private func tone(_ s: WorktreeStatus) -> ClayTone {
         switch s {
-        case .merged: return .mint
+        case .merged: return .sage   // safe to remove, so never the orange of work at risk
         case .inUse: return .sky
         case .uncommitted, .unpushed: return .peach
         case .pushedNotMerged: return .sand

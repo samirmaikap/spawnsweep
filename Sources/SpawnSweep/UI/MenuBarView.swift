@@ -1,70 +1,28 @@
 import SwiftUI
 
-/// Menu bar companion: what's running right now, grouped by session, with one click to stop or review.
+/// Menu bar companion: Home in brief. Open tunnels, how full the disk is, what's running and what's idle, and the way
+/// into Home. Its stop buttons are Home's, and open the same previews in the main window.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
+    /// The solid fill behind the figures and lines. Not glass: the popover already is.
+    private static let wash = Theme.surface.opacity(0.55)
+
     var body: some View {
-        let ws = model.workspace
-        let sessions = ws.sessions.filter { !$0.resources.isEmpty }
-            .sorted { ($0.needsAttention ? 0 : 1, $0.project) < ($1.needsAttention ? 0 : 1, $1.project) }
-        // Booted simulators and Docker stacks are already resources (in a session or unattached), so this is everything.
-        let quiet = ws.allResources.isEmpty
-
+        let home = model.homeSections
         VStack(alignment: .leading, spacing: 14) {
-            header(running: ws.allResources.count)
-            stats
-
-            if quiet {
-                quietCard
-            } else {
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(ws.tunnels) { t in
-                            Button { open { model.go(.safety) } } label: {
-                                Label("Public tunnel open: \(t.tool)" + (t.targetPort.map { " → :\($0)" } ?? ""), systemImage: "antenna.radiowaves.left.and.right")
-                                    .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.amberText)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 12).padding(.vertical, 9)
-                                    .clayInset(radius: 12, fill: Theme.warningFill)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        ForEach(sessions) { s in SessionCard(session: s, open: open) }
-                        if !ws.unattached.isEmpty {
-                            group(title: "Not tied to a session") {
-                                ForEach(ws.unattached) { r in
-                                    row(symbol: r.kind.symbol, title: label(r), detail: Fmt.bytes(r.memoryBytes)) {
-                                        Button(r.kind == .server ? "Free" : "Stop") { open { model.reviewStop(r) } }.buttonStyle(.quiet)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .scrollIndicators(.never)
-                .frame(maxHeight: 380)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if !model.license.isPro && model.junk.totalBytes > 1_000_000_000 {
-                Button { open { model.go(.pro) } } label: {
-                    HStack(spacing: 10) {
-                        IconTile(symbol: "crown.fill", size: 26, tone: .lilac)
-                        Text("\(Fmt.bytes(model.junk.totalBytes)) of junk ready to clean").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
-                        Spacer()
-                        ProPill()
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(ClayBackground(radius: 14, tint: Theme.heroTint, glass: false, raised: false))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            autopilot
-            footer
+            header
+            // Security first: something here is reachable from the internet.
+            ForEach(model.workspace.tunnels) { tunnel($0) }
+            StorageBar(bare: true, run: open)
+            stats(home.scanned, running: home.running.count, idle: home.idle.count)
+            lines(home.scanned, HomeSections.popoverLines(running: home.running, idle: home.idle))
+            if !model.license.isPro && model.junk.totalBytes > 1_000_000_000 { proCard }
+            Button { open { model.go(.home) } } label: { Label("Free Up Space", systemImage: "sparkles") }
+                .buttonStyle(.primaryLarge)
+                .frame(maxWidth: .infinity)
+            footer(idle: home.idle.count)
         }
         .padding(18)
         .frame(width: 380)
@@ -80,125 +38,103 @@ struct MenuBarView: View {
 
     // MARK: - Pieces
 
-    private func header(running: Int) -> some View {
-        let attention = model.attentionSessions.count
-        let status = running == 0 ? "All quiet."
-            : "\(running) running" + (attention > 0 ? " · \(attention) need\(attention == 1 ? "s" : "") a look" : "")
-        return HStack(spacing: 12) {
-            AppMark(size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("SpawnSweep").font(.display(17)).tracking(-0.3).foregroundStyle(Theme.text)
-                Text(status).font(.system(size: 12)).foregroundStyle(attention > 0 ? Theme.amberText : Theme.secondary)
-            }
+    private var header: some View {
+        HStack(spacing: 10) {
+            AppMark(size: 30)
+            Text("SpawnSweep").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
-            Text("⌘ ⇧ L").font(.system(size: 11)).foregroundStyle(Theme.secondary)
-                .padding(.horizontal, 8).padding(.vertical, 4).clayInset(radius: 8)
+            Button { open { model.go(.settings) } } label: {
+                Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(Theme.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, -6)   // the glyph, not its click area, lines up with the edge below
+            .help("Open Settings")
+            .accessibilityLabel("Open Settings")
         }
     }
 
-    private var stats: some View {
-        let ws = model.workspace
+    private func tunnel(_ t: Tunnel) -> some View {
+        Button { open { model.go(.safety) } } label: {
+            Label("Public tunnel open: \(t.tool)" + (t.targetPort.map { " → :\($0)" } ?? ""), systemImage: "antenna.radiowaves.left.and.right")
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.roseText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .background(Theme.roseFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens Safety")
+    }
+
+    private func stats(_ scanned: Bool, running: Int, idle: Int) -> some View {
+        let figures = HomeSections.popoverStats(scanned: scanned, running: running, idle: idle,
+                                                freeable: model.reclaimableDisk, measured: model.diskUpdatedAt != nil)
         return HStack(spacing: 10) {
-            stat("network", .sky, "\(ws.openPorts.count)", "Dev ports open")
-            let mem = model.system.memory, vol = model.system.volume
-            stat("memorychip", mem.pressure == .normal ? .lilac : .peach,
-                 mem.total > 0 ? "\(Fmt.memory(mem.used)) / \(Fmt.memory(mem.total))" : "…",
-                 mem.pressure == .normal ? "Memory used" : "Memory is tight")
-            stat("internaldrive", .sand, vol.total > 0 ? Fmt.bytes(vol.free) : "…", "Disk free")
-        }
-    }
-
-    private func stat(_ symbol: String, _ tone: ClayTone, _ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            IconTile(symbol: symbol, size: 28, tone: tone)
-            Text(value).font(.system(size: 16)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.system(size: 11)).foregroundStyle(Theme.secondary)
-        }
-        .padding(11)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 16, glass: false)
-    }
-
-    private var quietCard: some View {
-        HStack(spacing: 16) {
-            Moon(size: 46)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Nothing left running.").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                Text("Servers, simulators and stacks your agents start will show up here.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(figures, id: \.label) { figure in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(figure.label).font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                    Text(figure.value).font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+                }
+                .lineLimit(1)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Self.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityElement(children: .combine)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 20, tint: Theme.heroTint, glass: false)
     }
 
-    private var autopilot: some View {
-        let on = model.prefs.rules.filter(\.enabled)
-        let acting = on.filter { model.effectiveMode($0) != .dryRun }
-        let next = on.compactMap { r in r.kind.trigger.map { "\(r.name) \($0)" } }.first
-        let line = on.isEmpty ? "Paused" : acting.isEmpty ? "\(on.count) rule\(on.count == 1 ? "" : "s"), dry run only"
-            : "\(acting.count) of \(on.count) rule\(on.count == 1 ? "" : "s") acting or asking"
-        return Button { open { model.go(.autopilot) } } label: {
+    /// Up to three of Home's rows, or why there are none.
+    private func lines(_ scanned: Bool, _ picked: [(row: HomeRow, idle: Bool)]) -> some View {
+        VStack(spacing: 0) {
+            if picked.isEmpty {
+                Text(scanned ? "Nothing is running." : "Looking for what's running…")
+                    .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 14)
+            }
+            ForEach(picked, id: \.row.id) { line in
+                if line.row.id != picked.first?.row.id { Rectangle().fill(Theme.border).frame(height: 1) }
+                PopoverLine(row: line.row, idle: line.idle, open: open)
+            }
+        }
+        .padding(.horizontal, 12)
+        .background(Self.wash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var proCard: some View {
+        Button { open { model.go(.pro) } } label: {
             HStack(spacing: 10) {
-                IconTile(symbol: "sparkles", size: 26, tone: .mint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Autopilot · " + line).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
-                    if let next { Text(next).font(.system(size: 11)).foregroundStyle(Theme.secondary) }
-                }
+                IconTile(symbol: "crown.fill", size: 26, tone: .lilac)
+                Text("\(Fmt.bytes(model.junk.totalBytes)) of junk ready to clean").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                ProPill()
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
-            .clayInset(radius: 14)
+            .background(ClayBackground(radius: 14, tint: Theme.heroTint, glass: false, raised: false))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private var footer: some View {
-        let n = model.sweepResources.count
-        return VStack(spacing: 10) {
-            if n > 0 {
-                Button { open { model.go(.home); model.reviewSweep() } } label: {
-                    Text("Put away \(n) leftover\(n == 1 ? "" : "s")").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.primary)
+    private func footer(idle: Int) -> some View {
+        HStack(spacing: 8) {
+            if idle > 0 {
+                StopAllIdleButton(count: idle) { review in open { model.go(.home); review() } }
             }
-            HStack {
-                Button("Open workspace") { open { model.go(.home) } }.buttonStyle(.quiet)
-                Spacer()
-                Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain)
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Spacer(minLength: 0)
+            Button { NSApp.terminate(nil) } label: {
+                Text("Quit").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .padding(6)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Quit SpawnSweep")
+            Button("Open SpawnSweep") { open { model.go(.home) } }.buttonStyle(.quiet)
         }
-    }
-
-    private func group<C: View>(title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.secondary)
-            content()
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .clay(radius: 18, glass: false)
-    }
-
-    private func row<A: View>(symbol: String, title: String, detail: String, @ViewBuilder action: () -> A) -> some View {
-        HStack(spacing: 10) {
-            IconTile(symbol: symbol, size: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            action()
-        }
-    }
-
-    private func label(_ r: Resource) -> String {
-        guard let p = r.ports.first else { return r.title }
-        return ":\(p) · " + (r.cwd.map { ($0 as NSString).lastPathComponent } ?? r.title)
     }
 
     private func open(_ then: @escaping () -> Void) {
@@ -208,61 +144,52 @@ struct MenuBarView: View {
     }
 }
 
-/// One session in the popover: agent, project, state, and a chip for each thing it has running.
-private struct SessionCard: View {
+/// One of Home's rows in two short lines. A session's line opens the session. Only an Idle line has a button, so nothing
+/// under Running now stops from here, and what's protected says so.
+private struct PopoverLine: View {
     @Environment(AppModel.self) private var model
-    let session: Session
+    let row: HomeRow
+    let idle: Bool
     let open: (@escaping () -> Void) -> Void
 
-    var body: some View {
-        let s = session
-        VStack(alignment: .leading, spacing: 10) {
-            Button { open { model.openSession(s.folder) } } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    IconTile(symbol: s.agent.symbol, size: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text(s.project).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                            Spacer(minLength: 4)
-                            s.badge
-                        }
-                        Text([s.agent.rawValue, s.branch].compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            HStack(spacing: 6) {
-                ForEach(s.resources.prefix(3)) { r in chip(r) }
-                if s.resources.count > 3 { Chip(text: "+\(s.resources.count - 3)") }
-                Spacer(minLength: 4)
-                Text(Fmt.bytes(s.memoryBytes)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
-            }
-
-            if s.needsAttention && !s.sweepable.isEmpty {
-                Button { open { model.reviewClose(s) } } label: {
-                    Text("Stop \(s.sweepable.count == 1 ? "it" : "all \(s.sweepable.count)")").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.quiet)
-            }
-        }
-        .padding(12)
-        .clay(radius: 18, glass: false)
+    private var isProtected: Bool {
+        let listed = HomeSections.resources(of: row, idle: idle, in: model.workspace)
+        return HomeSections.isProtected(listed, of: row, in: model.workspace, ports: model.prefs.protectedPorts)
     }
 
-    private func chip(_ r: Resource) -> some View {
-        let text: String = {
-            switch r.kind {
-            case .server: return r.ports.first.map { ":\($0)" } ?? r.title
-            case .stack: return r.stackProject ?? "Docker"
-            default: return r.title
+    var body: some View {
+        HStack(spacing: 8) {
+            if case .session(let folder) = row.kind {
+                Button { open { model.openSession(folder) } } label: { summary }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the session")
+            } else {
+                summary.accessibilityElement(children: .combine)
             }
-        }()
-        return Label(text, systemImage: r.kind.symbol)
-            .font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Capsule().fill(Theme.tint.shadow(.inner(color: Theme.clayShade, radius: 2, x: 1, y: 1))))
+            if isProtected {
+                Badge(text: "Protected", symbol: "lock.fill")
+            } else if idle {
+                RowStopButton(row: row, run: open)
+            }
+        }
+    }
+
+    private var summary: some View {
+        HStack(spacing: 10) {
+            IconTile(symbol: row.symbol, size: 28, tone: row.live ? .mint : .sage)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
+                // Fewer chips before any port gets cut in half.
+                ViewThatFits(in: .horizontal) {
+                    Text(row.brief())
+                    Text(row.brief(chips: 1))
+                }
+                .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+            }
+            .lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 }

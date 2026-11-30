@@ -6,6 +6,8 @@ struct HomeRow: Identifiable {
     let id: String
     let title: String
     let detail: String
+    /// Who or what, in the menu bar popover's few words: "Codex ended".
+    let who: String
     let symbol: String
     let chips: [String]
     let memoryBytes: Int64
@@ -14,12 +16,14 @@ struct HomeRow: Identifiable {
     let kind: Kind
 
     var visibleChips: [String] { Self.capped(chips) }
+    /// The popover's one line under the name: "Codex ended · :5173". One chip is for a line too long for it.
+    func brief(chips limit: Int = 2) -> String { ([who] + Self.capped(chips, limit)).joined(separator: " · ") }
     /// The row for what a finished session leaves running; its Idle row has what a sweep stops.
     var isLeftOut: Bool { id.hasPrefix("kept:") }
 
     /// At most two chips, then "+N", so a row fits the narrowest window.
-    static func capped(_ chips: [String]) -> [String] {
-        chips.count > 2 ? Array(chips.prefix(2)) + ["+\(chips.count - 2)"] : chips
+    static func capped(_ chips: [String], _ limit: Int = 2) -> [String] {
+        chips.count > limit ? Array(chips.prefix(limit)) + ["+\(chips.count - limit)"] : chips
     }
 }
 
@@ -99,14 +103,38 @@ enum HomeSections {
         return (ws.scannedAt != .distantPast, ranked.map(\.row), idle.sorted(by: bigger))
     }
 
+    /// A pinned session, or something the row lists on a protected port: Home and the menu bar popover show "Protected"
+    /// there and offer nothing to press.
+    static func isProtected(_ listed: [Resource], of row: HomeRow, in ws: Workspace, ports: [Int]) -> Bool {
+        if case .session(let folder) = row.kind, ws.sessions.first(where: { $0.folder == folder })?.pinned == true { return true }
+        return listed.contains { $0.ports.contains(where: ports.contains) }
+    }
+
+    /// The menu bar popover's lines: at most three of Home's rows, running first, with one place kept for Idle so a Stop
+    /// shows however much is running.
+    static func popoverLines(running: [HomeRow], idle: [HomeRow]) -> [(row: HomeRow, idle: Bool)] {
+        let top = running.prefix(idle.isEmpty ? 3 : 2)
+        return top.map { (row: $0, idle: false) } + idle.prefix(3 - top.count).map { (row: $0, idle: true) }
+    }
+
+    /// The popover's three figures. One that nothing has measured yet reads "…": a zero would look like a result.
+    static func popoverStats(scanned: Bool, running: Int, idle: Int, freeable: Int64, measured: Bool) -> [(label: String, value: String)] {
+        let unknown = "…"
+        return [(label: "Running", value: scanned ? String(running) : unknown),
+                (label: "Idle", value: scanned ? String(idle) : unknown),
+                (label: "Safe to clean", value: measured || freeable > 0 ? Fmt.bytes(freeable) : unknown)]
+    }
+
     /// More memory first. Equal sizes keep one order, so rows don't swap places between scans.
     private static func bigger(_ a: HomeRow, _ b: HomeRow) -> Bool {
         a.memoryBytes != b.memoryBytes ? a.memoryBytes > b.memoryBytes : a.id < b.id
     }
 
     private static func runningRow(_ s: Session) -> HomeRow {
-        HomeRow(id: "session:" + s.folder, title: s.project, detail: "\(s.agent.rawValue) · \(state(s))", symbol: s.agent.symbol,
-                chips: chips(s.resources), memoryBytes: s.memoryBytes, live: !s.state.isEnded, kind: .session(s.folder))
+        let who: String = s.state.isEnded ? "\(s.agent.rawValue) ended" : s.agent.rawValue
+        return HomeRow(id: "session:" + s.folder, title: s.project, detail: "\(s.agent.rawValue) · \(state(s))", who: who,
+                       symbol: s.agent.symbol, chips: chips(s.resources), memoryBytes: s.memoryBytes, live: !s.state.isEnded,
+                       kind: .session(s.folder))
     }
 
     /// Lists only what a sweep stops, and says when the session leaves something else running.
@@ -116,7 +144,8 @@ enum HomeSections {
         var detail: String = "\(s.agent.rawValue) session ended"
         if case .ended(let since?) = s.state { detail += " " + Fmt.ago(since) }
         if kept > 0 { detail += " · \(kept) more \(kept == 1 ? "stays" : "stay") running" }
-        return HomeRow(id: "session:" + s.folder, title: s.project, detail: detail, symbol: s.agent.symbol, chips: chips(stops),
+        return HomeRow(id: "session:" + s.folder, title: s.project, detail: detail, who: "\(s.agent.rawValue) ended",
+                       symbol: s.agent.symbol, chips: chips(stops),
                        memoryBytes: stops.reduce(Int64(0)) { $0 + $1.memoryBytes }, live: false, kind: .session(s.folder))
     }
 
@@ -124,22 +153,24 @@ enum HomeSections {
     private static func leftOutRow(_ s: Session) -> HomeRow {
         let rs = leftOut(s)
         return HomeRow(id: "kept:" + s.folder, title: s.project, detail: "\(s.agent.rawValue) session ended · stays running",
-                       symbol: s.agent.symbol, chips: chips(rs), memoryBytes: rs.reduce(Int64(0)) { $0 + $1.memoryBytes },
-                       live: false, kind: .session(s.folder))
+                       who: "\(s.agent.rawValue) ended, stays running", symbol: s.agent.symbol, chips: chips(rs),
+                       memoryBytes: rs.reduce(Int64(0)) { $0 + $1.memoryBytes }, live: false, kind: .session(s.folder))
     }
 
     private static func looseRow(_ r: Resource) -> HomeRow {
         // The port is on its own chip.
         let name: String = r.ports.first.map { r.title.replacingOccurrences(of: " :\($0)", with: "") } ?? r.title
         let place: String = r.cwd.map { ($0 as NSString).lastPathComponent } ?? r.detail
-        return HomeRow(id: "resource:" + r.id, title: "Not tied to a session", detail: "\(name) · \(place)", symbol: "questionmark",
+        return HomeRow(id: "resource:" + r.id, title: "Not tied to a session", detail: "\(name) · \(place)", who: name,
+                       symbol: "questionmark",
                        chips: chips([r]).filter { $0.hasPrefix(":") || !name.contains($0) },   // no chip repeating the name
                        memoryBytes: r.memoryBytes, live: false, kind: .resource(r))
     }
 
     private static func simulatorRow(_ d: Device, _ r: Resource) -> HomeRow {
         let booted: String = d.bootedAt.map { "Booted \(Fmt.ago($0))" } ?? "Booted"
-        return HomeRow(id: "device:" + d.udid, title: d.name, detail: booted + ", not tied to a session", symbol: r.kind.symbol,
+        return HomeRow(id: "device:" + d.udid, title: d.name, detail: booted + ", not tied to a session", who: booted,
+                       symbol: r.kind.symbol,
                        chips: d.runtime.isEmpty ? [] : [d.runtime], memoryBytes: r.memoryBytes, live: false, kind: .device(d))
     }
 
