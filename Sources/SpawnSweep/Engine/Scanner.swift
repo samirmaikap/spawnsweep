@@ -32,12 +32,8 @@ enum Scanner {
         }
 
         // 1. Live agents.
-        var agentFolder: [Int32: (folder: String, agent: Agent)] = [:]
-        for (pid, p) in table.procs {
-            guard let agent = agent(of: p, table: table), let cwd = table.cwd(pid),
-                  cwd != home, cwd != "/", cwd.hasPrefix(home) else { continue }
-            agentFolder[pid] = (sessionRoot(cwd), agent)
-        }
+        let live = liveAgents(table)
+        let agentFolder = live.folders
         func agentAncestor(_ pid: Int32) -> Int32? { table.ancestors(of: pid).first { agentFolder[$0] != nil } }
 
         // 2. Process resources: servers, watchers, browsers, tunnels.
@@ -225,16 +221,31 @@ enum Scanner {
 
         let ws = Workspace(sessions: sessions, unattached: unattached, devices: devices, stacks: stacks, tunnels: tunnels,
                            agentFolders: Dictionary(agentFolder.values.map { ($0.folder, $0.agent) }, uniquingKeysWith: { a, _ in a }),
-                           scannedAt: Date())
+                           agentRunning: live.any, scannedAt: Date())
         return Result(workspace: ws, marks: marks)
     }
 
     // MARK: - Classification helpers
 
+    /// The agents running now: the folder of each one that gets a session, and whether any agent process is up at all.
+    /// An agent in the home folder, "/" or outside home, and the Codex app's app-server, get no session, yet may be the
+    /// one driving a booted simulator, so they count for the second.
+    static func liveAgents(_ table: ProcessTable) -> (folders: [Int32: (folder: String, agent: Agent)], any: Bool) {
+        var folders: [Int32: (folder: String, agent: Agent)] = [:]
+        var any = false
+        for (pid, p) in table.procs {
+            if agent(of: p, table: table, countingAppServer: true) != nil { any = true }
+            guard let agent = agent(of: p, table: table), let cwd = table.cwd(pid),
+                  cwd != home, cwd != "/", cwd.hasPrefix(home) else { continue }
+            folders[pid] = (sessionRoot(cwd), agent)
+        }
+        return (folders, any)
+    }
+
     /// `path` is `folder` or below it ("/app-db" is not inside "/app").
     static func inside(_ path: String, _ folder: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
 
-    static func agent(of p: Proc, table: ProcessTable) -> Agent? {
+    static func agent(of p: Proc, table: ProcessTable, countingAppServer: Bool = false) -> Agent? {
         let tokens = p.command.split(separator: " ").prefix(3).map { ($0 as NSString).lastPathComponent }
         let script = ["node", "bun", "python", "python3", "deno"].contains(p.name) ? tokens.dropFirst().first : nil
         var name = script ?? p.name
@@ -245,7 +256,7 @@ enum Scanner {
             let fromApp = p.command.contains("stream-json") ||
                 table.ancestors(of: p.pid).contains { matchesBundle(table[$0]?.exe ?? "", "Claude.app") }
             return fromApp ? .claudeApp : .claudeCode
-        case "codex" where p.command.contains("app-server"): return nil
+        case "codex" where !countingAppServer && p.command.contains("app-server"): return nil
         default: return processAgents[name]
         }
     }

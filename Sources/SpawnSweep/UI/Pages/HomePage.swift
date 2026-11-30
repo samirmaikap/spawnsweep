@@ -144,7 +144,9 @@ private struct FreeSpaceCard: View {
                 figure.padding(.top, 6)
                 HStack(spacing: 12) {
                     Button("Review") { model.go(.storage) }.buttonStyle(.primaryLarge).accessibilityLabel("Review storage")
-                    Button("Explore Disk…") { model.go(.spaceLens) }.buttonStyle(.quietLarge)
+                    if Edition.hasPro {   // the free edition has no explorer
+                        Button("Explore Disk…") { model.go(.spaceLens) }.buttonStyle(.quietLarge)
+                    }
                 }
                 .padding(.top, 18)
             }

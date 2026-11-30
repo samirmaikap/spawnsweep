@@ -29,7 +29,7 @@ Light only. The window and the menu bar popover always use the light appearance,
 
 Use the accent for the main next step, enabled switches, and selected controls. Keep large areas neutral. Whenever the orange appears as text or a small glyph, use accent text (`Theme.accentText`). Primary text, secondary text, and white on the accent each read at 4.5:1 or more against the surface they sit on.
 
-Status: Active = neutral tint + dot + "Active" in accent text. Idle = neutral badge with elapsed time. Ended with running resources = orange-tinted badge. Pinned = neutral badge with pin icon. Warning = soft rose surface with explanation. Destructive = system red at the final confirmation. Color always accompanies a label or icon.
+Status: Active = neutral tint + dot + "Active" in accent text. Idle = neutral badge with elapsed time. Ended with running resources = orange-tinted badge. Pinned = neutral badge with pin icon. Warning = soft rose surface with explanation. Destructive = solid rose at the final confirmation. Color always accompanies a label or icon.
 
 ## 2. Typography
 
@@ -84,7 +84,7 @@ Settings is pinned at the bottom. Above it, the storage panel: free space, a bar
 - Connections: status and setup steps; distinguish observing sessions from installing cleanup hooks.
 - Safety: public tunnels, env-file locations, protected resources. Never display secret values.
 - Activity: newest first, a card per day; what changed and which recovery actions exist, in a menu when there are more than two.
-- Menu bar popover: Home in brief. Open tunnels first, then the storage panel's title and bar, three figures (Running, Idle, Safe to clean) and up to three of Home's rows, with Stop only on idle ones and "Protected" where nothing may be stopped. Free Up Space is its one primary; Stop All Idle and Open SpawnSweep sit under it.
+- Menu bar popover: Home in brief. Open tunnels first, then the storage panel's title and bar, three figures (Running, Idle, Can be freed) and up to three of Home's rows, with Stop only on idle ones and "Protected" where nothing may be stopped. Free Up Space is its one primary; Stop All Idle and Open SpawnSweep sit under it.
 
 ## 7. Components
 
@@ -94,7 +94,7 @@ Resource rows: Icon → name → ownership/context → value → action. Switche
 
 ## 8. Interaction and safety
 
-Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. A sweep (Stop All Idle) takes only what Idle lists, so open, active and pinned sessions and protected ports stay out of it. A simulator no session owns is offered unticked while an agent runs or for 30 minutes after it boots. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
+Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. A sweep (Stop All Idle) takes only what Idle lists, so open, active and pinned sessions and protected ports stay out of it. A simulator no session owns is offered unticked while an agent runs, in any folder (one built into an editor, or Copilot CLI, isn't seen), or for 30 minutes after it boots. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
 
 ## 9. Motion and feedback
 

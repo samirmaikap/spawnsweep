@@ -38,9 +38,10 @@ final class ProcessTable {
         }
     }
 
-    /// A made-up table, for self-tests.
-    init(_ list: [Proc]) {
+    /// A made-up table, for self-tests. `cwds` stands in for the working folders the system would report.
+    init(_ list: [Proc], cwds: [Int32: String] = [:]) {
         for p in list { procs[p.pid] = p; children[p.ppid, default: []].append(p.pid) }
+        cwdCache = cwds
     }
 
     subscript(pid: Int32) -> Proc? { procs[pid] }

@@ -177,6 +177,10 @@ extension CLI {
         assert(Theme.contrast(Hex.onAccent, Hex.rose) >= 4.5, "white on the rose button")
         assert(Theme.contrast(Hex.linkText, Hex.glowPeach) >= 4.5, "a link on the peach glow")
         assert(Theme.contrast(Hex.linkText, Hex.glowPink) >= 4.5, "a link on the pink glow")
+        // "Merged" and unsaved work share the worktree list, so a warning is rose and never looks like good news.
+        let caution = Badge(text: "", style: .warning), gone = Badge(text: "", style: .ended)
+        assert(caution.fg == Theme.roseText && caution.bg == Theme.roseFill, "a warning badge isn't rose")
+        assert(gone.fg == Theme.amberText && gone.bg == Theme.amberFill, "an ended badge isn't orange")
         // Space Lens writes sizes in secondary text on its moons.
         for fill in [Hex.accentFill, Hex.lilacFill, Hex.moonProject, Hex.moonNeutral, Hex.tint] {
             assert(Theme.contrast(Hex.secondary, fill) >= 4.5, "secondary text on a moon")
@@ -614,7 +618,7 @@ extension CLI {
 
         // Held while an agent runs: listed as idle, offered unticked, and every word stays true with nothing ticked.
         var busy = ws
-        busy.agentFolders = ["/w/decize-webapp": .claudeCode]
+        busy.agentRunning = true
         let heldSet = HomeSections.idleSet(busy, finished: [], idleSims: [sim])
         let held = AppModel.sweepDialog(heldSet)
         assert(HomeSections.split(busy, finished: [], idleSims: [sim]).idle.count == 1, "a held simulator left Idle")
@@ -627,6 +631,28 @@ extension CLI {
         assert(held.activityTitle == "End-of-day sweep", "nothing ticked: \(held.activityTitle ?? "")")
         assert(held.action != nil, "a held simulator can't be ticked and shut down")
         assert(AppModel.sweepPick(heldSet.all, chosen: ["sim:S1"]).map(\.id) == ["sim:S1"], "ticking it would do nothing")
+
+        // Any agent process holds that simulator, going by the scanner's own pass over the process table. One that makes
+        // no session (in the home folder, or the Codex app's app-server) may still be the one driving it.
+        func look(_ exe: String, _ command: String, in cwd: String) -> (folders: Int, hold: String?) {
+            let p = Proc(pid: 7, ppid: 1, rssBytes: 0, cpu: 0, elapsed: 0, command: command, exe: exe, start: 0)
+            let live = Scanner.liveAgents(ProcessTable([p], cwds: [7: cwd]))
+            var seen = ws
+            seen.agentRunning = live.any
+            let found = HomeSections.idleSet(seen.applying(Prefs()), finished: [], idleSims: [sim])
+            return (live.folders.count, found.simulators.first?.hold)
+        }
+        let atHome = look("/usr/local/bin/claude", "claude", in: Shell.home)
+        assert(atHome.hold == "an agent is running", "an agent in the home folder doesn't hold the simulator")
+        assert(atHome.folders == 0, "an agent in the home folder got a session folder")
+        let appServer = look("/Applications/ChatGPT.app/Contents/Resources/codex", "codex app-server", in: "/")
+        assert(appServer.hold == "an agent is running", "the Codex app-server doesn't hold the simulator")
+        let tree = Shell.home + "/code/app/.claude/worktrees/feat"
+        assert(look("/usr/local/bin/codex", "codex app-server", in: tree).folders == 0, "the Codex app-server got a session folder")
+        let noAgent = look("/usr/local/bin/node", "node server.js", in: tree)
+        assert(noAgent.hold == nil && noAgent.folders == 0, "held with no agent process: \(noAgent)")
+        let inTree = look("/usr/local/bin/claude", "claude", in: tree)
+        assert(inTree.hold == "an agent is running" && inTree.folders == 1, "a worktree agent: \(inTree)")
 
         // Something ticked and something held: the words count only what is ticked.
         let part = AppModel.sweepDialog(HomeSections.idleSet(busy, finished: [codex], idleSims: [sim]))
@@ -693,7 +719,7 @@ extension CLI {
             HomeSections.popoverStats(scanned: scanned, running: running, idle: idle, freeable: freeable, measured: measured).map(\.value)
         }
         let labels: [String] = HomeSections.popoverStats(scanned: true, running: 0, idle: 0, freeable: 0, measured: true).map(\.label)
-        assert(labels == ["Running", "Idle", "Safe to clean"])
+        assert(labels == ["Running", "Idle", "Can be freed"], "popover labels: \(labels)")
         assert(figures(true, 3, 2, 186 * gb, true) == ["3", "2", "186 GB"])
         assert(figures(false, 0, 0, 0, false) == ["…", "…", "…"], "a zero shown before anything was measured")
         assert(figures(true, 0, 0, 0, true) == ["0", "0", "0 MB"])

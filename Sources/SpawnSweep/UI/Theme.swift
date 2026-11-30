@@ -443,16 +443,18 @@ struct Badge: View {
         .background(bg, in: Capsule())
     }
 
-    private var fg: Color {
+    var fg: Color {
         switch style {
-        case .ended, .warning: return Theme.amberText
+        case .ended: return Theme.amberText
+        case .warning: return Theme.roseText
         case .active, .success: return Theme.activeText
         default: return Theme.keepText
         }
     }
-    private var bg: Color {
+    var bg: Color {
         switch style {
-        case .ended, .warning: return Theme.amberFill
+        case .ended: return Theme.amberFill
+        case .warning: return Theme.roseFill
         case .success: return Theme.accentFill
         default: return Theme.tint
         }
