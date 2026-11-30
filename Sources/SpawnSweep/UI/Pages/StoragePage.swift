@@ -72,7 +72,7 @@ struct StoragePage: View {
                     if total > 0 { Chip(text: "\(Fmt.bytes(total)) total development storage").monospacedDigit() }
                 }
                 if total > 0 {
-                    StorageBar(segments: [(deps, Theme.accent), (build, Theme.accent.opacity(0.5)), (kept, Theme.accent.opacity(0.22))],
+                    SegmentBar(segments: [(deps, Theme.accent), (build, Theme.accent.opacity(0.5)), (kept, Theme.accent.opacity(0.22))],
                                total: total)
                         .padding(.top, 24)
                     Text("\(Fmt.bytes(deps)) dependencies · \(Fmt.bytes(build)) build & simulator data · \(Fmt.bytes(kept)) kept")
@@ -379,7 +379,7 @@ enum OrphanDerivedData {
 // MARK: - Shared storage pieces (also used by MacOverviewPage and WorktreeDetailPage)
 
 /// Horizontal bar whose segments are drawn to scale against `total`.
-struct StorageBar: View {
+struct SegmentBar: View {
     let segments: [(Int64, Color)]
     let total: Int64
     var height: CGFloat = 8

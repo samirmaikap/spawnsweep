@@ -351,6 +351,15 @@ extension CLI {
         assert(Page.sections.map(\.0) == ["Overview", "Clean up", "Automate", "Trust"])
         assert(Page.sections.flatMap(\.1) == [.home, .mac, .storage, .recycle, .autopilot, .connections, .safety, .activity])
         assert(Page(rawValue: "sessions") == nil && Page(rawValue: "ports") == nil && Page(rawValue: "resources") == nil)
+        // The storage bar: sizes as Finder writes them, "low" under 10% free, and never a freeable part bigger than
+        // what's used or below zero. Before the volume is read it shows no numbers at all.
+        let gb: Int64 = 1_000_000_000
+        assert(StorageBar.caption(total: 994 * gb, free: 291 * gb, freeable: 186 * gb) == "703 GB used · 186 GB can be freed")
+        assert(StorageBar.caption(total: 994 * gb, free: 291 * gb, freeable: 0) == "703 GB used")
+        assert(StorageBar.isLow(total: 994 * gb, free: 90 * gb) && !StorageBar.isLow(total: 994 * gb, free: 291 * gb))
+        assert(StorageBar.caption(total: 994 * gb, free: 291 * gb, freeable: 900 * gb) == "703 GB used · 703 GB can be freed")
+        assert(StorageBar.caption(total: 994 * gb, free: 291 * gb, freeable: -gb) == "703 GB used")
+        assert(StorageBar.caption(total: 0, free: 0, freeable: 5 * gb) == "Checking space…" && !StorageBar.isLow(total: 0, free: 0))
         // Every screen counts ports from one list: Docker stacks' ports included, each port once, sorted by first port.
         var ws = Workspace()
         ws.unattached = [Resource(id: "stack:db", kind: .stack, title: "db stack", detail: "", ports: [5431, 8080]),

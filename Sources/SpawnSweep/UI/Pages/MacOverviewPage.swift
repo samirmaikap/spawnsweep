@@ -69,7 +69,7 @@ struct MacOverviewPage: View {
                     Spacer(minLength: 16)
                     if v.total > 0 { Chip(text: "\(Int((Double(v.used) / Double(v.total) * 100).rounded()))% used").monospacedDigit() }
                 }
-                StorageBar(segments: [(other, Self.otherColor), (dev, Self.devColor), (large, Self.largeColor), (junk, Self.junkColor)],
+                SegmentBar(segments: [(other, Self.otherColor), (dev, Self.devColor), (large, Self.largeColor), (junk, Self.junkColor)],
                            total: max(v.total, 1), height: 16)
                     .padding(.top, 24)
                 legend((Edition.hasPro ? [
@@ -111,7 +111,7 @@ struct MacOverviewPage: View {
                 Spacer(minLength: 16)
                 Chip(text: m.swapUsed > 0 ? "Swap · \(mem(m.swapUsed))" : "No swap in use").monospacedDigit()
             }
-            StorageBar(segments: zip([m.app, m.wired, m.compressed, m.cached], colors).map { ($0, $1) }, total: max(m.total, 1), height: 14)
+            SegmentBar(segments: zip([m.app, m.wired, m.compressed, m.cached], colors).map { ($0, $1) }, total: max(m.total, 1), height: 14)
             legend([
                 ("App memory", mem(m.app), colors[0]),
                 ("Wired", mem(m.wired), colors[1]),

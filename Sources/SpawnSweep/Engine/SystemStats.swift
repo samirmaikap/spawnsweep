@@ -53,6 +53,12 @@ final class SystemMonitor {
         }
     }
 
+    /// For the moments the figures are watched, such as right after a clean: skips the 30 s wait.
+    func refreshNow() {
+        lastSlow = .distantPast
+        refresh()
+    }
+
     /// Mach VM counters, sorted the way Activity Monitor does. Microseconds, so fine on the main thread.
     private func readMemory() -> MemoryStats {
         var m = MemoryStats(total: Int64(ProcessInfo.processInfo.physicalMemory))
