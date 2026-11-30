@@ -16,31 +16,41 @@ extension Color {
 
 /// Light only: every role is one fixed colour.
 enum Theme {
+    /// The hex values the self-test checks for contrast, each written once.
+    enum Hex {
+        static let bg: UInt32 = 0xFBF6F0, text: UInt32 = 0x3A2A20, secondary: UInt32 = 0x6F5A4C
+        static let accent: UInt32 = 0xCC4A0E, onAccent: UInt32 = 0xFFFFFF
+        static let accentText: UInt32 = 0xB33F0B, accentFill: UInt32 = 0xFFE2CC
+        static let lilacText: UInt32 = 0x5B4B9A, lilacFill: UInt32 = 0xEAE4F7
+        static let keepText: UInt32 = 0x6F6258, tint: UInt32 = 0xF2EAE2
+        static let roseText: UInt32 = 0x9E3527, roseFill: UInt32 = 0xFBE3DF
+    }
+
     /// The canvas runs from `bg` at the top to `bgBottom`.
-    static let bg = Color(hex: 0xFBF6F0)
+    static let bg = Color(hex: Hex.bg)
     static let bgBottom = Color(hex: 0xF6EEE6)
     static let sidebar = Color(hex: 0xF6EEE6)
     static let surface = Color(hex: 0xFFFFFF)
-    static let text = Color(hex: 0x3A2A20)
-    static let secondary = Color(hex: 0x6F5A4C)
+    static let text = Color(hex: Hex.text)
+    static let secondary = Color(hex: Hex.secondary)
     static let border = Color(hex: 0xEADFD4)
     /// Orange primary: button and switch fill. Labels on it are white (4.6:1).
-    static let accent = Color(hex: 0xCC4A0E)
+    static let accent = Color(hex: Hex.accent)
     /// Brighter orange for dots and bars. Never under text.
     static let accentBright = Color(hex: 0xF0661A)
-    static let onAccent = Color(hex: 0xFFFFFF)
+    static let onAccent = Color(hex: Hex.onAccent)
     /// The orange as text or a glyph (links, checkmarks, icons on tints), and its tinted fill.
-    static let accentText = Color(hex: 0xB33F0B)
-    static let accentFill = Color(hex: 0xFFE2CC)
+    static let accentText = Color(hex: Hex.accentText)
+    static let accentFill = Color(hex: Hex.accentFill)
     /// To review.
-    static let lilacText = Color(hex: 0x5B4B9A)
-    static let lilacFill = Color(hex: 0xEAE4F7)
+    static let lilacText = Color(hex: Hex.lilacText)
+    static let lilacFill = Color(hex: Hex.lilacFill)
     /// Protected items and neutral chips: `keepText` on `tint`. `tint` also fills banners and segmented tracks.
-    static let keepText = Color(hex: 0x6F6258)
-    static let tint = Color(hex: 0xF2EAE2)
+    static let keepText = Color(hex: Hex.keepText)
+    static let tint = Color(hex: Hex.tint)
     /// Security and warnings; `rose` is the button fill.
-    static let roseText = Color(hex: 0x9E3527)
-    static let roseFill = Color(hex: 0xFBE3DF)
+    static let roseText = Color(hex: Hex.roseText)
+    static let roseFill = Color(hex: Hex.roseFill)
     static let rose = Color(hex: 0xB83A2B)
 
     static let tintStrong = Color(hex: 0xEADFD4)
@@ -60,7 +70,7 @@ enum Theme {
     static let glassSheen = Color.white.opacity(0.35)
 
     /// Storage bars: the empty track reads as a recessed slot, "everything else" as a solid neutral.
-    static let barTrack = Color(hex: 0x3A2A20).opacity(0.08)
+    static let barTrack = text.opacity(0.08)
     static let barNeutral = Color(hex: 0xA48A78)
 
     /// Soft color fields behind the content, so the glass has something to pick up.
@@ -401,13 +411,13 @@ struct Badge: View {
         switch style {
         case .ended, .warning: return Theme.amberText
         case .active, .success: return Theme.activeText
-        default: return Theme.secondary
+        default: return Theme.keepText
         }
     }
     private var bg: Color {
         switch style {
         case .ended, .warning: return Theme.amberFill
-        case .success: return Theme.tintStrong
+        case .success: return Theme.accentFill
         default: return Theme.tint
         }
     }

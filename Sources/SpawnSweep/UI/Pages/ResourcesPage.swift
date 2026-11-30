@@ -187,7 +187,7 @@ struct ResourcesPage: View {
     /// Protected and active things show a badge instead of a stop button; the context menu still offers a reviewed stop.
     @ViewBuilder private func action(_ r: Resource?, owner: Session?, label: String) -> some View {
         if owner?.pinned == true || (r?.ports.contains(where: model.isProtected(port:)) ?? false) {
-            Badge(text: "Protected", style: .success)
+            Badge(text: "Protected")
         } else if owner?.state.isActive == true {
             Badge(text: "Active", style: .active)
         } else if let r {
