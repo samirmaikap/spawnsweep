@@ -52,13 +52,13 @@ struct MenuBarView: View {
             if !model.license.isPro && model.junk.totalBytes > 1_000_000_000 {
                 Button { open { model.go(.pro) } } label: {
                     HStack(spacing: 10) {
-                        IconTile(symbol: "crown.fill", size: 26, tone: ClayTone(fill: Theme.amberFill, glyph: Theme.proGold))
+                        IconTile(symbol: "crown.fill", size: 26, tone: .lilac)
                         Text("\(Fmt.bytes(model.junk.totalBytes)) of junk ready to clean").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
                         Spacer()
                         ProPill()
                     }
                     .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(ClayBackground(radius: 14, fill: AnyShapeStyle(Theme.proGradient), glass: false, raised: false))
+                    .background(ClayBackground(radius: 14, fill: AnyShapeStyle(Theme.heroGradient), glass: false, raised: false))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

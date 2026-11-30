@@ -471,7 +471,6 @@ struct Prefs: Codable {
     var protectedPorts: [Int] = []
     var retentionDays = 7
     var historyDays = 30
-    var appearance = "system"
     var actionableAlerts = true
     var budgetWarnings = true
     var budgetSimulators = 2
@@ -501,7 +500,6 @@ extension Prefs {
         protectedPorts = c.value(.protectedPorts, or: protectedPorts)
         retentionDays = c.value(.retentionDays, or: retentionDays)
         historyDays = c.value(.historyDays, or: historyDays)
-        appearance = c.value(.appearance, or: appearance)
         actionableAlerts = c.value(.actionableAlerts, or: actionableAlerts)
         budgetWarnings = c.value(.budgetWarnings, or: budgetWarnings)
         budgetSimulators = c.value(.budgetSimulators, or: budgetSimulators)

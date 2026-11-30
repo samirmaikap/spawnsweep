@@ -84,7 +84,7 @@ struct SpaceLensPage: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.barTrack)
-                Capsule().fill(Theme.accentLight).frame(width: max(8, g.size.width * lens.done))
+                Capsule().fill(Theme.accentBright).frame(width: max(8, g.size.width * lens.done))
             }
         }
         .frame(height: 7)
@@ -270,7 +270,7 @@ struct SpaceLensPage: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.barTrack)
-                        Capsule().fill(Theme.accentLight).frame(width: total > 0 ? g.size.width * CGFloat(Double(used) / Double(total)) : 0)
+                        Capsule().fill(Theme.accentBright).frame(width: total > 0 ? g.size.width * CGFloat(Double(used) / Double(total)) : 0)
                     }
                 }
                 .frame(width: 260, height: 7)
