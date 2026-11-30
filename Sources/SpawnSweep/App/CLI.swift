@@ -454,6 +454,110 @@ extension CLI {
         AgentCatalog.selfTest()
         DiskScanner.selfTestWorktrees()
         selfTestScanJSON()
+        selfTestHome()
         print("selftest OK")
+    }
+}
+
+extension CLI {
+    /// Home's two lists, and the sweep behind "Stop All Idle", which has to stop exactly what Idle lists.
+    static func selfTestHome() {
+        let gb: Int64 = 1_000_000_000
+        func server(_ id: String, _ ports: [Int], _ memory: Int64, link: LinkStrength = .strong, protected: Bool = false) -> Resource {
+            Resource(id: id, kind: .server, title: "Node server :\(ports[0])", detail: "node", ports: ports, memoryBytes: memory,
+                     link: link, protected: protected)
+        }
+        func session(_ project: String, _ agent: Agent, _ state: SessionState, _ resources: [Resource], pinned: Bool = false) -> Session {
+            Session(folder: "/w/" + project, project: project, agent: agent, state: state, resources: resources, agentPids: [],
+                    pinned: pinned, isWorktree: false)
+        }
+        func device(_ udid: String) -> Device {
+            Device(udid: udid, name: "iPhone 16", runtime: "iOS 26.0", booted: true, dataBytes: 0, lastUsed: nil)
+        }
+        func simulator(_ udid: String) -> Resource {
+            Resource(id: "sim:\(udid)", kind: .simulator, title: "iPhone 16 · iOS 26.0", detail: "Booted", memoryBytes: gb, udid: udid)
+        }
+        /// The resources a row stands for: an idle session's row lists only what a sweep may stop.
+        func listed(_ row: HomeRow, _ ws: Workspace) -> [String] {
+            switch row.kind {
+            case .session(let folder): return ws.sessions.first { $0.folder == folder }!.sweepable.map(\.id)
+            case .resource(let r): return [r.id]
+            case .device(let d): return ["sim:\(d.udid)"]
+            }
+        }
+        let ended = SessionState.ended(since: Date(timeIntervalSinceNow: -7200)), open = SessionState.idle(since: Date())
+        let decize = session("decize-webapp", .claudeCode, .active, [server("d", [3000], 2 * gb)])
+        let codex = session("fittworks-react", .codex, ended, [server("c", [5173], gb)])
+        let editor = session("lp-site", .antigravity, open, [server("e", [4321], 600_000_000, link: .weak)])
+        let node = server("n", [8080, 8081, 8082], 300_000_000)
+        let sim = device("S1")
+        // As the scanner files it: a booted simulator no session owns is in `devices` and in `unattached`.
+        let ws = Workspace(sessions: [codex, decize, editor], unattached: [node, simulator("S1")], devices: [sim], scannedAt: Date())
+
+        let (scanned, running, idle) = HomeSections.split(ws, finished: [codex], idleSims: [sim])
+        assert(scanned)
+        assert(running.map(\.title) == ["decize-webapp", "lp-site", "Not tied to a session"], "running: \(running.map(\.title))")
+        assert(idle.map(\.title).contains("fittworks-react") && idle.contains { if case .device = $0.kind { return true }; return false })
+        assert(!idle.contains { $0.title == "lp-site" }, "an editor-hosted server went Idle while the editor is open")
+        assert(running.first { $0.title == "Not tied to a session" }!.visibleChips == [":8080", ":8081", "+1"])
+        assert(HomeSections.split(Workspace(), finished: [], idleSims: []).scanned == false)
+        let simRows = (running + idle).filter { listed($0, ws).contains("sim:S1") }
+        assert(simRows.count == 1, "the idle simulator is listed \(simRows.count) times")
+        assert(idle.contains { $0.id == simRows[0].id }, "the idle simulator isn't under Idle")
+        assert(running[1].detail == "Antigravity · Editor open", "editor row: \(running[1].detail)")
+        assert(running[1].live)
+        assert(HomeRow.capped([":1", ":2"]) == [":1", ":2"])
+
+        // Nothing but Idle's rows is swept: not an open session, a pinned one, a protected port or an owned simulator.
+        let waiting = session("idle-open", .claudeCode, open,
+                              [server("w", [4000], gb), server("ww", [4001], gb, link: .weak), simulator("S3")])
+        let pinned = session("pinned", .codex, ended, [server("p", [4100], gb)], pinned: true)
+        let mixed = session("mixed", .codex, ended, [server("m", [4200], 400_000_000), server("kept", [5432], gb, protected: true),
+                                                     server("named", [4201], gb, link: .weak), simulator("S2")])
+        var full = ws
+        full.sessions += [waiting, pinned, mixed]
+        full.devices += [device("S2"), device("S3")]
+        let finished = full.sessions.filter(\.isFinished)
+        let lists = HomeSections.split(full, finished: finished, idleSims: full.devices)
+        let set = HomeSections.idleSet(full, finished: finished, idleSims: full.devices)
+        let spec = AppModel.sweepDialog(set)
+        let ticked = Set(spec.items.filter(\.checked).map(\.id))
+        let stopped = AppModel.sweepPick(set.all, chosen: ticked).map(\.id).sorted()
+        assert(stopped == lists.idle.flatMap { listed($0, full) }.sorted(), "the sweep and Idle disagree: \(stopped)")
+        assert(stopped == ["c", "m", "sim:S1", "sim:S2"], "swept: \(stopped)")
+        assert(Set(set.all.map(\.id)).isDisjoint(with: ["d", "e", "n", "w", "ww", "p", "kept", "sim:S3"]),
+               "the sweep could stop something that isn't idle")
+        assert(spec.title == "Put away 2 sessions and 1 idle simulator?", "sweep title: \(spec.title)")
+        assert(spec.action != nil)
+        let order: [String] = lists.running.map(\.title)
+        assert(order == ["decize-webapp", "pinned", "idle-open", "lp-site", "Not tied to a session"],
+               "active, then pinned, then by memory: \(order)")
+        let mixedRow = lists.idle.first { $0.title == "mixed" }!
+        let mixedBytes: Int64 = gb + 400_000_000
+        assert(mixedRow.chips == [":4200", "iPhone 16"], "an idle row lists more than it stops: \(mixedRow.chips)")
+        assert(mixedRow.memoryBytes == mixedBytes)
+        assert(mixedRow.detail.hasSuffix("2 more stay running"), "kept resources aren't mentioned: \(mixedRow.detail)")
+
+        // With only simulators idle the sweep still acts, and says what it will do.
+        let simsOnly = AppModel.sweepDialog(HomeSections.idleSet(ws, finished: [], idleSims: [sim]))
+        assert(simsOnly.action != nil, "nothing to confirm with only simulators idle")
+        assert(simsOnly.title == "Shut down 1 idle simulator?", "sims only: \(simsOnly.title)")
+        assert(simsOnly.items.map(\.id) == ["sim:S1"])
+        assert(simsOnly.items[0].checked)
+        let nothing = AppModel.sweepDialog(HomeSections.idleSet(ws, finished: [], idleSims: []))
+        assert(nothing.action == nil)
+        assert(nothing.items.isEmpty)
+
+        // A pin or a protected port counts at once, without waiting for the next scan.
+        var prefs = Prefs()
+        prefs.protectedPorts = [5173]
+        prefs.pinnedFolders = ["/w/mixed", "/w/pinned"]
+        assert(full.applying(prefs).sessions.filter(\.isFinished).isEmpty, "a just-protected port or pinned session could be swept")
+
+        // Close session never offers a protected port, and leaves weak links unticked.
+        let close = AppModel.closeItems(mixed)
+        let offered: [String] = close.map(\.id), checks: [Bool] = close.map(\.checked)
+        assert(offered == ["m", "named", "sim:S2"], "close offers: \(offered)")
+        assert(checks == [true, false, true])
     }
 }

@@ -34,7 +34,7 @@ struct CommandPalette: View {
         for p in Page.sidebar + (Edition.hasPro ? [.junk, .largeFiles, .spaceLens, .pro] : []) + [.welcome] {
             out.append(Hit(id: "g:\(p.rawValue)", symbol: p.symbol, title: p.title, detail: "Go to page") { model.go(p) })
         }
-        out.append(Hit(id: "a:sweep", symbol: "moon", title: "End-of-day sweep", detail: "Review what finished sessions left running") {
+        out.append(Hit(id: "a:sweep", symbol: "moon", title: "End-of-day sweep", detail: "Review finished sessions' leftovers and idle simulators") {
             model.go(.home); model.reviewSweep()
         })
         guard !q.isEmpty else { return Array(out.prefix(9)) }

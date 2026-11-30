@@ -121,7 +121,7 @@ extension AppModel {
     func effectiveMode(_ r: Rule) -> RuleMode { r.mode.effective(hasPro: Edition.hasPro, licensed: license.isPro) }
 
     /// Ended sessions with something still running (pinned and protected resources are already left out).
-    var finishedSessions: [Session] { workspace.sessions.filter { $0.state.isEnded && !$0.sweepable.isEmpty } }
+    var finishedSessions: [Session] { workspace.sessions.filter(\.isFinished) }
 
     /// Worktrees with enough rebuildable weight to be worth slimming, and nothing running in them.
     var idleWorktrees: [Worktree] { disk.worktrees.filter { $0.status != .inUse && ($0.slimBytes ?? 0) > 50_000_000 } }

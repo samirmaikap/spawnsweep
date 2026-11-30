@@ -81,7 +81,7 @@ struct SafetyPage: View {
             Panel(title: "Protected resources") {
                 if folders.isEmpty && ports.isEmpty {
                     EmptyState(symbol: "pin", title: "Nothing is protected.",
-                               message: "Pin a session from its detail view to keep it running.")
+                               message: "Pin a session from its detail view, or right-click a row on Home to protect its port.")
                 } else {
                     LazyVGrid(columns: grid, alignment: .leading, spacing: 16) {
                         ForEach(folders, id: \.self) { f in
@@ -227,7 +227,7 @@ private struct ProtectList: View {
                     if draft.ports.contains(p) { draft.ports.remove(p) } else { draft.ports.insert(p) }
                 }
             }
-            Text("Pin more from a session's detail view.")
+            Text("Pin more from a session's detail view, or right-click a row on Home to protect a port.")
                 .font(.system(size: 13)).foregroundStyle(Theme.secondary)
                 .padding(.top, 16)
         }

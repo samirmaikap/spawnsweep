@@ -74,7 +74,7 @@ The sidebar is a floating glass panel. Top to bottom:
 
 Settings is pinned at the bottom. Above it, the storage panel: free space, a bar of what's used with the part that can be freed, and a caption with both figures; the used part turns bright orange under 10% free, and a click opens Home. Sections scroll when the window is short. Item tiles are neutral; the selected item has an orange-tinted tile on a white plate. Counts: Home, sessions that need attention (orange tint); Recycle bin, items in it (neutral); Safety, open tunnels (solid rose). Onboarding reachable from setup/settings. ⌘K finds a project, port, session or page.
 
-- Home: what's running, and what's left over from finished work, in one place; owner, project, state, ports, memory, and the action to stop. A session opens its detail page. A Docker stack is one unit.
+- Home: tunnels, the space that can be freed, then what's running and what's idle; owner, project, state, ports, memory, and the action to stop. Idle holds what finished sessions left and booted simulators no session owns; Running now holds everything else, so nothing running is missing. A session opens its detail page; right-click a row to protect its port. A Docker stack is one unit.
 - Storage: reclaimable separate from total; explain exactly what slimming preserves.
 - Recycle bin: branch, saved commit, removal date, time remaining, Restore.
 - Autopilot: trigger, scope, action, dry-run status visible; budgets in their own section.
@@ -90,7 +90,7 @@ Resource rows: Icon → name → ownership/context → value → action. Switche
 
 ## 8. Interaction and safety
 
-Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. Active and pinned sessions stay out of sweeps. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
+Every resource-changing action begins with a preview: resources affected, operation, what stays untouched, interruption/data-loss consequences, a specific confirm button. A sweep (Stop All Idle) stops exactly what Idle lists, so open, active and pinned sessions and protected ports stay out of it. Worktree removal shows uncommitted changes and merge/push status; verify a required push before removal, else keep the worktree. **Restore** for files, **Relaunch** for stopped processes, **Undo** only for truly reversible actions. In the menu bar, one click opens the relevant review.
 
 ## 9. Motion and feedback
 

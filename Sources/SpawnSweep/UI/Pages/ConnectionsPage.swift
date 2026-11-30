@@ -368,12 +368,12 @@ struct ClaudePaneBanner: View {
                 switch step {
                 case .offer:
                     Button("Not now") { model.prefs.claudePaneBannerDismissed = true }.buttonStyle(.quiet)
-                    Button("Add to Claude") { add() }.buttonStyle(.primary)
+                    Button("Add to Claude") { add() }.buttonStyle(.quiet)
                 case .adding:
                     ProgressView().controlSize(.small)
                     Text("Adding to Claude…").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
                 case .added:
-                    Button("Done") { model.prefs.claudePaneBannerDismissed = true }.buttonStyle(.primary)
+                    Button("Done") { model.prefs.claudePaneBannerDismissed = true }.buttonStyle(.quiet)
                 }
             }
             .padding(22)
