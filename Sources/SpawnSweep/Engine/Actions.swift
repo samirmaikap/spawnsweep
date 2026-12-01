@@ -250,6 +250,12 @@ enum Actions {
         return .success(())
     }
 
+    /// Push & Remove's push. The refspec names both ends, so git doesn't take the destination from `push.default` or a
+    /// `remote.<name>.push` mapping, and a branch whose name starts with "+" isn't read as a force push.
+    static func push(_ worktree: String, remote: String, branch: String) -> Shell.Result {
+        Shell.run("git", ["-C", worktree, "push", "-u", "--", remote, "refs/heads/\(branch):refs/heads/\(branch)"], timeout: 180)
+    }
+
     /// Pushes the branch, verifies the remote has exactly this commit, then recycles. Any failure keeps the worktree.
     static func pushAndRecycle(_ w: Worktree) -> Result<BinEntry, WorktreeError> {
         guard let branch = w.branch else { return .failure(.refused("This worktree isn't on a branch, so there's nothing to push.")) }
@@ -263,7 +269,7 @@ enum Actions {
         guard Shell.run("git", ["-C", w.path, "remote", "get-url", "--", remote], timeout: 5).ok else {
             return .failure(.refused("There's no \(remote) remote to push to."))
         }
-        let push = Shell.run("git", ["-C", w.path, "push", "-u", "--", remote, branch], timeout: 180)
+        let push = Actions.push(w.path, remote: remote, branch: branch)
         guard push.ok else { return .failure(.refused("Push failed, so the worktree stays: \(push.err.trimmingCharacters(in: .whitespacesAndNewlines))")) }
         let head = Shell.run("git", ["-C", w.path, "rev-parse", "HEAD"], timeout: 5).out.trimmingCharacters(in: .whitespacesAndNewlines)
         let remoteHead = Shell.run("git", ["-C", w.path, "ls-remote", "--", remote, "refs/heads/\(branch)"], timeout: 60).out
