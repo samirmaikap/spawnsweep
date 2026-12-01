@@ -351,16 +351,18 @@ enum DiskScanner {
     // MARK: - Self-test
 
     /// `--selftest`: a scratch repo with one worktree checks what Slim may delete, what Recycle saves, how status reads,
-    /// and that the main checkout is never listed. Never calls recycle/restore, so the real recycle bin is untouched.
+    /// and that the main checkout is never listed. Further repos, each with a local bare remote, check where Push &
+    /// Remove's push goes. Never calls recycle/restore, so the real recycle bin is untouched.
     static func selfTestWorktrees() {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent("lo-wt-selftest-\(UUID().uuidString)").path
         defer { try? fm.removeItem(atPath: base) }
         let repo = base + "/repo", wt = base + "/wt"
-        func git(_ dir: String, _ args: String...) {
+        @discardableResult func git(_ dir: String, _ args: String...) -> String {
             let r = Shell.run("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
                                       "-c", "core.hooksPath=/dev/null"] + args, timeout: 30)
             assert(r.ok, "git \(args.joined(separator: " ")) failed: \(r.err)")
+            return r.out.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         func write(_ rel: String, in dir: String, _ text: String = "x\n") {
             let p = dir + "/" + rel
@@ -469,5 +471,42 @@ enum DiskScanner {
         git(repo, "update-ref", "refs/remotes/origin/claude/trunk", "HEAD")
         let offered = mergedAgentBranches(repo, into: "origin/claude/trunk")
         assert(offered == ["claude/old"], "merged branches offered for deletion: \(offered)")
+
+        // Push & Remove's push moves only the remote branch with the worktree branch's own name, whatever git's settings
+        // or a leading "+" say. The remote is a local bare repo. core.hooksPath doesn't stop hooks that are set up in
+        // git's config, so git also skips the developer's global and system files here.
+        do {
+            setenv("GIT_CONFIG_GLOBAL", "/dev/null", 1); setenv("GIT_CONFIG_NOSYSTEM", "1", 1)
+            defer { unsetenv("GIT_CONFIG_GLOBAL"); unsetenv("GIT_CONFIG_NOSYSTEM") }
+            let cases = [(branch: "feature", key: "push.default", value: "upstream"),
+                         (branch: "feature", key: "remote.origin.push", value: "refs/heads/feature:refs/heads/release/v2"),
+                         (branch: "+release/v2", key: "push.default", value: "simple")]
+            var wrong: [String] = []
+            for (i, c) in cases.enumerated() {
+                let clone = base + "/push\(i)", remote = clone + ".git", tree = clone + "-wt"
+                git(base, "init", "-q", "--bare", remote)
+                git(remote, "config", "core.hooksPath", "/dev/null")
+                git(base, "init", "-q", clone)
+                for (key, value) in [("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false"),
+                                     ("core.hooksPath", "/dev/null"), ("push.default", "simple")] { git(clone, "config", key, value) }
+                git(clone, "symbolic-ref", "HEAD", "refs/heads/release/v2")
+                git(clone, "commit", "-qm", "init", "--allow-empty")
+                git(clone, "remote", "add", "origin", remote)
+                git(clone, "push", "-q", "origin", "release/v2")
+                git(clone, "worktree", "add", "-q", "-b", c.branch, "--", tree, "release/v2")
+                git(clone, "branch", "--set-upstream-to=origin/release/v2", "--", c.branch)
+                git(tree, "commit", "-qm", "work", "--allow-empty")
+                // The local default is rewritten, so pushing it could only move the remote's by force.
+                git(clone, "commit", "-qm", "rewritten", "--amend", "--allow-empty")
+                git(clone, "config", c.key, c.value)
+                let before = git(remote, "rev-parse", "release/v2"), head = git(tree, "rev-parse", "HEAD")
+                let pushed = Actions.push(tree, remote: "origin", branch: c.branch)
+                let after = git(remote, "for-each-ref", "--format=%(refname) %(objectname)")
+                if !pushed.ok || after != "refs/heads/\(c.branch) \(head)\nrefs/heads/release/v2 \(before)" {
+                    wrong.append("\(c.branch), \(c.key)=\(c.value): was release/v2 \(before), head \(head), now \(after) \(pushed.err)")
+                }
+            }
+            assert(wrong.isEmpty, "the push didn't go to the branch's own name only:\n\(wrong.joined(separator: "\n"))")
+        }
     }
 }

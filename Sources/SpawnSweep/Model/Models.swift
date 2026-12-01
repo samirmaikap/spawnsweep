@@ -267,7 +267,7 @@ struct Worktree: Identifiable, Hashable, Codable {
     /// (`develop`) or, from origin's HEAD, `origin/<branch>`, which git lengthens to `remotes/origin/…` or
     /// `refs/remotes/origin/…` when the shorter name is ambiguous. Only that prefix is the remote's, so `release/v2`
     /// keeps its slash; the value is also compared as it stands. Names are all it compares: it asks no remote for its
-    /// default and doesn't see where git's settings send a push.
+    /// default.
     static func isMainOrDefault(_ branch: String, defaultBranch: String?) -> Bool {
         ["main", "master"].contains(branch)
             || ["", "origin/", "remotes/origin/", "refs/remotes/origin/"].contains { defaultBranch == $0 + branch }
