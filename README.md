@@ -237,6 +237,8 @@ SpawnSweep is made by one person. If it saved you a `kill -9` or gave you some d
 - **[Get SpawnSweep Pro](#spawnsweep-pro).** It funds the free app and unlocks the cleaning and automation features.
 - **Report bugs and ideas** in [Issues](https://github.com/samirmaikap/spawnsweep/issues). Pull requests are welcome.
 
+Also by the same maker: **[Dashmason](https://dashmason.com)**, React dashboard components for people who build with an AI. 244 of them are free [on GitHub](https://github.com/samirmaikap/dashmason).
+
 ## License
 
 The source code is [MIT licensed](LICENSE). The SpawnSweep name and moon icon are not covered by that license; see [TRADEMARK.md](TRADEMARK.md).
