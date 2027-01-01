@@ -3,6 +3,8 @@
 </p>
 
 <h1 align="center">SpawnSweep</h1>
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-samirmaikap-spawnsweep-05fd88f3/badge.svg)](https://www.tensorblock.co/mcp/servers/github-samirmaikap-spawnsweep-05fd88f3)
+
 
 <p align="center">
   <strong>The macOS menu bar cleaner for AI coding agents.</strong><br>
